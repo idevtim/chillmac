@@ -122,6 +122,9 @@ final class FanMonitor: ObservableObject {
     private var observersInstalled = false
     /// Track whether performance curve is suspended (screen sleep/lock)
     private var performanceSuspended = false
+    /// Manual is on but the fans are not ours yet: just launched, helper just came back, or
+    /// waking from sleep/lock. The next poll that has fan data takes them at the saved speeds.
+    private var manualRestorePending = false
 
     // MARK: - Helper Readiness
 
@@ -335,7 +338,14 @@ final class FanMonitor: ObservableObject {
             lastSentRPM.removeAll()
             smoothedZoneTemps.removeAll()
             if performanceCurvePercent != 0 { performanceCurvePercent = 0 }
-            if AppSettings.shared.coolingMode == .manual { AppSettings.shared.coolingMode = .auto }
+            // The mode stays: Manual's speeds are saved, so it is picked back up when the
+            // helper answers again, the same way Smart is.
+        }
+
+        // Covers launch as well: the helper starts out `.checking`. After a restart it often
+        // only answers on a later re-check, so this is the one place to pick Manual back up.
+        if !couldControlFans && state.canControlFans {
+            resumeManualControl()
         }
     }
 
@@ -416,6 +426,7 @@ final class FanMonitor: ObservableObject {
         NSLog("FanMonitor: system woke up")
         systemAsleep = false
         // Performance curve will reapply on next poll cycle automatically
+        resumeManualControl()
     }
 
     @objc private func handleScreenSleep() {
@@ -432,6 +443,7 @@ final class FanMonitor: ObservableObject {
         NSLog("FanMonitor: screen woke (lid opened)")
         performanceSuspended = false
         resumePerformanceImmediately()
+        resumeManualControl()
     }
 
     @objc private func handleScreenLocked() {
@@ -448,6 +460,7 @@ final class FanMonitor: ObservableObject {
         NSLog("FanMonitor: screen unlocked")
         performanceSuspended = false
         resumePerformanceImmediately()
+        resumeManualControl()
     }
 
     /// Reset all fans back to auto mode.
@@ -486,9 +499,9 @@ final class FanMonitor: ObservableObject {
             self.manualOverrides.removeAll()
             self.targetOverrides.removeAll()
             if self.performanceCurvePercent != 0 { self.performanceCurvePercent = 0 }
-            // Manual speeds live only in the overrides just cleared, so the mode goes with
-            // them. Smart is left alone: the curve picks the fans back up on resume.
-            if AppSettings.shared.coolingMode == .manual { AppSettings.shared.coolingMode = .auto }
+            // The mode is left alone. Smart's curve picks the fans back up on resume, and
+            // Manual retakes them at the saved speeds (`resumeManualControl`). Switching to
+            // Automatic goes through `setCoolingMode`, which stores the mode itself.
         }
     }
 
@@ -574,6 +587,49 @@ final class FanMonitor: ObservableObject {
                     self?.setFanControlNotice(.refused(message))
                 }
             }
+        }
+    }
+
+    /// Puts Manual back in charge of the fans at their saved speeds, if Manual is the mode.
+    /// The fans may not be known yet (first poll after launch, or the popover is hidden), so
+    /// this only arms the restore and asks for a poll; `completeManualRestore` does the work.
+    /// Wake, screen wake and unlock can arrive together, so it is safe to call repeatedly.
+    /// Main thread only.
+    private func resumeManualControl() {
+        guard AppSettings.shared.coolingMode == .manual, helperReady,
+              !systemAsleep, !performanceSuspended else { return }
+        manualRestorePending = true
+        guard smc != nil else { return }
+        // Let any auto reset from sleep or lock reach the helper first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.poll()
+        }
+    }
+
+    /// Called from the poll with fresh fan data while a restore is armed. Fans already under
+    /// manual control are left as they are. Main thread only.
+    private func completeManualRestore() {
+        guard !fans.isEmpty else { return }
+        manualRestorePending = false
+        guard AppSettings.shared.coolingMode == .manual, helperReady,
+              !systemAsleep, !performanceSuspended else { return }
+
+        // No saved speed (Manual was picked before speeds were saved) means there is nothing
+        // to go back to. Pinning the fan at whatever macOS has it on now would look like
+        // Manual while being an arbitrary speed, so hand the fans to macOS instead.
+        let pending = fans.filter { manualOverrides[$0.id] != true }
+        guard pending.allSatisfy({ AppSettings.shared.manualFanTarget(for: $0.id) != nil }) else {
+            NSLog("FanMonitor: no saved manual speeds — switching to Automatic")
+            setCoolingMode(.auto)
+            return
+        }
+
+        NSLog("FanMonitor: restoring manual fan speeds")
+        for fan in pending {
+            if let saved = AppSettings.shared.manualFanTarget(for: fan.id), fan.maxRPM > fan.minRPM {
+                targetOverrides[fan.id] = min(max(saved, fan.minRPM), fan.maxRPM)
+            }
+            takeManualControl(of: fan)
         }
     }
 
@@ -862,7 +918,7 @@ final class FanMonitor: ObservableObject {
 
                 // Only publish when popover is visible or performance mode needs fan data,
                 // to avoid unnecessary SwiftUI view diffs while the popover is hidden.
-                if let updatedFans, self.isPopoverVisible || performanceMode {
+                if let updatedFans, self.isPopoverVisible || performanceMode || self.manualRestorePending {
                     if self.fans != updatedFans {
                         self.fans = updatedFans
                     }
@@ -872,6 +928,9 @@ final class FanMonitor: ObservableObject {
                     if !self.hasCompletedFirstPoll {
                         self.hasCompletedFirstPoll = true
                     }
+                }
+                if self.manualRestorePending {
+                    self.completeManualRestore()
                 }
 
                 // Threshold @Published updates — EMA produces hundredths-of-a-degree noise that
@@ -1156,6 +1215,9 @@ final class FanMonitor: ObservableObject {
     /// Main thread only.
     func requestManualFanSpeed(fanIndex: Int, rpm: Int, onFailure: @escaping (String) -> Void) {
         pendingManualRPM[fanIndex] = rpm
+        // Saved on request rather than on success: a send refused during the handover is
+        // still the speed the user chose, and the retry delivers it.
+        AppSettings.shared.setManualFanTarget(Double(rpm), for: fanIndex)
 
         let now = Date()
         let elapsed = lastManualSendAt[fanIndex].map { now.timeIntervalSince($0) } ?? .greatestFiniteMagnitude

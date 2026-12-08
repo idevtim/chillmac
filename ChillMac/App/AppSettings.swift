@@ -192,14 +192,32 @@ final class AppSettings: ObservableObject {
 
     private init() {
         // `coolingMode` is newer than `performanceMode`, so an existing install has only the
-        // latter. Smart follows it either way. Manual does not survive a relaunch: fans
-        // always start on auto and the manual targets were never persisted.
+        // latter. Smart follows it either way. Manual is kept: `FanMonitor` puts the fans
+        // back at their saved speeds once the helper answers.
         if performanceMode {
             coolingMode = .smart
-        } else if coolingMode != .auto {
+        } else if coolingMode == .smart {
             coolingMode = .auto
         }
         syncLaunchAtLogin()
+    }
+
+    // MARK: - Manual Fan Targets
+
+    private static let manualFanTargetsKey = "manualFanTargets"
+
+    /// The speed the user last picked for a fan in Manual, so it survives a relaunch, sleep
+    /// and lock. Keyed by fan index. Nil if that fan has never been set by hand.
+    func manualFanTarget(for fanIndex: Int) -> Double? {
+        let stored = UserDefaults.standard.dictionary(forKey: Self.manualFanTargetsKey) as? [String: Double]
+        return stored?[String(fanIndex)]
+    }
+
+    func setManualFanTarget(_ rpm: Double, for fanIndex: Int) {
+        var stored = UserDefaults.standard.dictionary(forKey: Self.manualFanTargetsKey) as? [String: Double] ?? [:]
+        guard stored[String(fanIndex)] != rpm else { return }
+        stored[String(fanIndex)] = rpm
+        UserDefaults.standard.set(stored, forKey: Self.manualFanTargetsKey)
     }
 
     /// Reconciles the published flag with launchd's actual view of the login item.

@@ -38,8 +38,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         fanMonitor.setupSystemObservers()
         let needsOnboarding = !AppSettings.shared.hasCompletedOnboarding
         fanMonitor.resolveHelperAtLaunch(installIfMissing: !needsOnboarding) { [weak self] in
-            // Fans always start on auto. Only worth asking once the helper can answer.
-            DispatchQueue.global(qos: .utility).async { self?.resetFansToAuto() }
+            // Fans start on auto unless Manual was on, in which case FanMonitor is already
+            // putting them back at the saved speeds and an auto reset could land after it.
+            if AppSettings.shared.coolingMode != .manual {
+                DispatchQueue.global(qos: .utility).async { self?.resetFansToAuto() }
+            }
             if needsOnboarding { self?.statusBarController?.handleFirstLaunch() }
         }
     }
@@ -57,8 +60,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         // Reset all fans back to auto so they aren't stuck at a fixed speed
-        // while the app is closed. Performance mode preference is preserved
-        // and will be re-applied on next launch.
+        // while the app is closed. The cooling mode (Smart or Manual, with its saved
+        // speeds) is preserved and re-applied on next launch.
         //
         // This waits briefly for the helper to confirm. Firing the messages asynchronously
         // left them undelivered: the process was gone before XPC got to them, and the fans
