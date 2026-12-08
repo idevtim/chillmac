@@ -129,7 +129,10 @@ scripts/
   signature have been observed to coexist safely; ad-hoc Debug builds beside a signed one
   are the dangerous case. `build-dmg.sh` warns about it;
   if the helper will not start, check `/Library/Logs/DiagnosticReports` before anything else
-- Fans always reset to auto mode on app launch
+- Fans reset to auto on quit. The cooling mode persists: on launch Automatic and Smart reset
+  the fans to auto first (Smart's curve then takes over), while Manual skips that reset and
+  retakes the fans at the per-fan speeds saved in `AppSettings.manualFanTarget(for:)` once the
+  helper answers (also after wake and unlock). Manual with no saved speeds falls back to Automatic
 - Detail panels (CPU, Memory, Battery, Disk) open as floating NSPanels to the left of the main popover
 
 ## UI Design
