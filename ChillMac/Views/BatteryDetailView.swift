@@ -9,7 +9,8 @@ struct BatteryDetailView: View {
     private static let ratedCycles = 1000
 
     var body: some View {
-        DetailPanelScaffold(title: "Battery") {
+        DetailPanelScaffold(title: "Battery", subtitle: batteryInfo.isPluggedIn ? "On power adapter" : "On battery",
+                            icon: batteryInfo.isCharging ? "battery.100.bolt" : "battery.75", iconColor: Color(red: 1.0, green: 0.624, blue: 0.039)) {
             gaugeSection
 
             VStack(spacing: 0) {
@@ -68,11 +69,11 @@ struct BatteryDetailView: View {
                     .rotationEffect(.degrees(-90))
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text("\(batteryInfo.currentCharge)")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 28, weight: .medium).monospacedDigit())
                         .foregroundColor(theme.textPrimary)
                     Text("%")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(theme.textTertiary)
+                        .foregroundColor(theme.textSecondary)
                 }
             }
             .padding(5)
@@ -174,10 +175,10 @@ private struct BatteryDetailRow: View {
                 .foregroundColor(theme.textSecondary)
             Spacer()
             Text(value)
-                .font(.system(size: 13, weight: .medium, design: .monospaced))
+                .font(.system(size: 13, weight: .medium).monospacedDigit())
                 .foregroundColor(theme.textPrimary)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 9)
     }
 }

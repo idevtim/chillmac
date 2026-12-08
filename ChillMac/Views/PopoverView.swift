@@ -2,6 +2,9 @@ import Combine
 import SwiftUI
 
 struct PopoverView: View {
+    /// Close to Control Center's width. `StatusBarController` sizes the popover from it.
+    static let width: CGFloat = 360
+
     @ObservedObject var monitor: FanMonitor
     @ObservedObject var settings: AppSettings
     @ObservedObject var systemInfo: SystemInfo
@@ -35,7 +38,7 @@ struct PopoverView: View {
 
     var body: some View {
         ZStack {
-            theme.backgroundGradient
+            theme.background
 
             if showingSettings {
                 SettingsView(
@@ -58,7 +61,7 @@ struct PopoverView: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
-        .frame(width: 420, height: targetHeight)
+        .frame(width: Self.width, height: targetHeight)
         .onPreferenceChange(PopoverContentHeightKey.self) { fittedHeight = $0 }
         .onChange(of: targetHeight) { height in
             guard liveHeight == 0 else { return }  // the drag posts its own sizes
@@ -116,7 +119,7 @@ struct PopoverView: View {
                 errorSection(error)
             } else {
                 ScrollView(.vertical, showsIndicators: settings.showScrollIndicators) {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         if updateController.updateAvailable, let version = updateController.latestVersion {
                             UpdateBannerView(version: version) { onInstallUpdate?() }
                                 .opacity(appeared ? 1 : 0)
@@ -130,8 +133,8 @@ struct PopoverView: View {
 
                         coolingSection
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
                     .measuredHeight()
                 }
             }
@@ -147,16 +150,16 @@ struct PopoverView: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(machineLine)
-                    .font(.system(size: 12))
-                    .foregroundColor(theme.textTertiary)
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.textSecondary)
                     .lineLimit(1)
 
                 Text(statusTitle)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
                 Text(statusSubtitle)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundColor(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,9 +168,9 @@ struct PopoverView: View {
 
             temperatureBadge
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 8)
         .animation(.easeOut(duration: 0.3), value: appeared)
@@ -175,9 +178,9 @@ struct PopoverView: View {
 
     /// "MacBook Pro · Apple M3 Max". Stands in for the old Processor card.
     private var machineLine: String {
-        [systemInfo.machineModel, systemInfo.chipName]
-            .filter { $0 != "..." && !$0.isEmpty }
-            .joined(separator: " · ")
+        var parts = [systemInfo.machineModel, systemInfo.chipName].filter { $0 != "..." && !$0.isEmpty }
+        if settings.showFPS { parts.append("\(fpsMonitor.fps) FPS") }
+        return parts.joined(separator: " · ")
     }
 
     private var peakTemperature: Double? {
@@ -233,18 +236,21 @@ struct PopoverView: View {
         let color = theme.tempColor(peakTemperature ?? 0)
         return Button(action: { onTemperatureTap?() }) {
             VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: "thermometer.medium")
-                        .font(.system(size: 20))
+                HStack(spacing: 3) {
+                    // The thermometer's level follows the status, so it reads at a glance.
+                    Image(systemName: thermometerSymbol)
+                        .font(.system(size: 18))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundColor(color)
                     // Sized to the widest reading in the current unit, so the badge and the
                     // header beside it hold still as the value ticks up and down.
                     ZStack(alignment: .trailing) {
                         Text(settings.useFahrenheit ? "188.8°" : "88.8°").hidden()
                         Text(peakTemperature.map(settings.formatBadgeTemperature) ?? "--")
                     }
-                    .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 22, weight: .medium).monospacedDigit())
+                    .foregroundColor(theme.textPrimary)
                 }
-                .foregroundColor(color)
 
                 HStack(spacing: 2) {
                     Text("Hottest sensor")
@@ -252,17 +258,25 @@ struct PopoverView: View {
                         .font(.system(size: 9, weight: .semibold))
                 }
                 .font(.system(size: 11))
-                .foregroundColor(theme.textTertiary)
+                .foregroundColor(theme.textSecondary)
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
-            .background(activePanelID == "temperature" || badgeHovered ? theme.cardBgHover : theme.cardBg)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.vertical, 4)
+            .padding(.horizontal, 6)
+            .background(activePanelID == "temperature" || badgeHovered ? theme.cardBgHover : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { badgeHovered = $0 }
         .animation(.easeInOut(duration: 0.15), value: badgeHovered)
+    }
+
+    private var thermometerSymbol: String {
+        switch thermalStatus {
+        case .good: return "thermometer.low"
+        case .warm: return "thermometer.medium"
+        case .hot: return "thermometer.high"
+        }
     }
 
     // MARK: - Vitals
@@ -274,29 +288,40 @@ struct PopoverView: View {
         let diskUsed = diskTotal - systemInfo.diskAvailableBytes
 
         let rows: [VitalRow.Model] = [
-            .init(id: "cpu", icon: "cpu", label: "CPU", color: theme.teal,
+            .init(id: "cpu", icon: "cpu", label: "CPU", color: Color(red: 0.188, green: 0.69, blue: 0.78),
                   fraction: cpuInfo.totalUsage / 100,
                   value: "\(Int(cpuInfo.totalUsage.rounded()))% busy", onTap: onCpuTap),
-            .init(id: "memory", icon: "memorychip", label: "Memory", color: theme.green,
+            .init(id: "memory", icon: "memorychip", label: "Memory", color: Color(red: 0.204, green: 0.78, blue: 0.349),
                   fraction: totalMemory > 0 ? Double(usedMemory) / Double(totalMemory) : 0,
                   value: "\(Self.wholeGB(usedMemory)) of \(Self.wholeGB(totalMemory)) GB", onTap: onMemoryTap),
-            .init(id: "battery", icon: "battery.100", label: "Battery", color: theme.yellow,
+            .init(id: "battery", icon: batterySymbol, label: "Battery", color: Color(red: 1.0, green: 0.624, blue: 0.039),
                   fraction: Double(batteryInfo.currentCharge) / 100,
                   value: "\(batteryInfo.currentCharge)% · \(batteryState)", onTap: onBatteryTap),
-            .init(id: "disk", icon: "internaldrive", label: "Disk", color: theme.blue,
+            .init(id: "disk", icon: "internaldrive", label: "Disk", color: Color(red: 0.039, green: 0.518, blue: 1.0),
                   fraction: diskTotal > 0 ? Double(diskUsed) / Double(diskTotal) : 0,
                   value: diskTotal > 0 ? "\(SystemInfo.formatDiskBytes(systemInfo.diskAvailableBytes)) free" : "…",
                   onTap: onDiskTap),
         ]
 
         return VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { CardDivider() }
+            ForEach(rows) { row in
                 VitalRow(model: row, isActive: activePanelID == row.id)
             }
         }
-        .padding(.vertical, 4)
+        .padding(4)
         .cardBackground(theme)
+    }
+
+    /// Level-specific battery symbol, as the HIG asks for values that change.
+    private var batterySymbol: String {
+        if batteryInfo.isCharging { return "battery.100.bolt" }
+        switch batteryInfo.currentCharge {
+        case ..<13: return "battery.0"
+        case ..<38: return "battery.25"
+        case ..<63: return "battery.50"
+        case ..<88: return "battery.75"
+        default: return "battery.100"
+        }
     }
 
     private var batteryState: String {
@@ -377,73 +402,60 @@ struct PopoverView: View {
 
     // MARK: - Footer
 
+    /// Settings and Quit as menu items, the way a menu bar extra's menu ends. The resize
+    /// handle sits above them.
     private var footerSection: some View {
         VStack(spacing: 0) {
-            // Drag handle to resize popover
             resizeHandle
 
-            HStack {
-                Button(action: { NSApp.terminate(nil) }) {
-                    Image(systemName: "power")
-                        .font(.system(size: 16))
-                }
-                .buttonStyle(HoverIconButtonStyle(hoverTint: theme.red))
-                .help("Quit ChillMac")
-                .padding(.leading, -7)
+            theme.rowDivider
+                .frame(height: 1)
+                .padding(.horizontal, 10)
 
-                Spacer()
-
-                if settings.showFPS {
-                    Text("\(fpsMonitor.fps) FPS")
-                        .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        .foregroundColor(theme.textQuaternary)
-                } else {
-                    HStack(spacing: 6) {
-                        FanMarkView(size: 16)
-                        Text("ChillMac")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(theme.textQuaternary)
-                    }
-                }
-
-                Spacer()
-
+            VStack(spacing: 0) {
                 Button(action: {
                     NotificationCenter.default.post(name: .detailPanelHeightReset, object: nil)
                     withAnimation(.easeInOut(duration: 0.2)) {
                         showingSettings = true
                     }
                 }) {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 16))
-
+                    HStack(spacing: 6) {
+                        Text("Settings…")
                         if updateController.updateAvailable {
                             Circle()
-                                .fill(Color.teal)
-                                .frame(width: 7, height: 7)
-                                .offset(x: 2, y: -2)
+                                .fill(Color.accentColor)
+                                .frame(width: 6, height: 6)
+                                .accessibilityLabel("Update available")
                         }
+                        Spacer()
+                        Text("⌘,").opacity(0.6)
                     }
                 }
-                .buttonStyle(HoverIconButtonStyle())
-                .help("Settings")
-                .padding(.trailing, -7)
+                .buttonStyle(MenuItemButtonStyle())
+                .keyboardShortcut(",", modifiers: .command)
+
+                Button(action: { NSApp.terminate(nil) }) {
+                    HStack {
+                        Text("Quit ChillMac")
+                        Spacer()
+                        Text("⌘Q").opacity(0.6)
+                    }
+                }
+                .buttonStyle(MenuItemButtonStyle())
+                .keyboardShortcut("q", modifiers: .command)
             }
-            .padding(.horizontal, 20)
-            // The buttons' 30pt hover circles add 7pt above and below the icons.
+            .padding(.horizontal, 5)
             .padding(.vertical, 5)
         }
-        .background(theme.footerBg)
         .opacity(appeared ? 1 : 0)
         .animation(.easeOut(duration: 0.3).delay(0.15), value: appeared)
     }
 
     private var resizeHandle: some View {
         Capsule()
-            .fill(theme.textQuaternary.opacity(0.5))
-            .frame(width: 36, height: 4)
-            .padding(.top, 6)
+            .fill(theme.textQuaternary.opacity(0.4))
+            .frame(width: 32, height: 4)
+            .padding(.top, 2)
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -495,11 +507,10 @@ struct CardSectionHeader: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Text(title.uppercased())
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(theme.textTertiary)
-            .tracking(1.2)
-            .padding(.leading, 4)
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(theme.textSecondary)
+            .padding(.leading, 10)
             .padding(.top, 4)
     }
 }
@@ -524,32 +535,32 @@ struct VitalRow: View {
 
     var body: some View {
         Button(action: { model.onTap?() }) {
-            HStack(spacing: 12) {
-                Image(systemName: model.icon)
-                    .font(.system(size: 17))
-                    .foregroundColor(model.color)
-                    .frame(width: 22)
+            HStack(spacing: 10) {
+                IconTile(symbol: model.icon, color: model.color, size: 22)
 
                 Text(model.label)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 13))
                     .foregroundColor(theme.textPrimary)
-                    .frame(width: 72, alignment: .leading)
+                    .frame(width: 60, alignment: .leading)
 
-                ProgressBar(fraction: model.fraction, color: model.color)
+                ProgressBar(fraction: model.fraction, color: model.color, height: 4)
 
                 Text(model.value)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12).monospacedDigit())
                     .foregroundColor(theme.textSecondary)
                     .lineLimit(1)
-                    .frame(width: 108, alignment: .trailing)
+                    .frame(width: 100, alignment: .trailing)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(isHovered || isActive ? theme.textSecondary : theme.textQuaternary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(isActive || isHovered ? theme.cardBgHover : Color.clear)
+            .padding(.horizontal, 8)
+            .frame(height: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isActive || isHovered ? theme.cardBgHover : Color.clear)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

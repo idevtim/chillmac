@@ -11,7 +11,8 @@ struct CpuDetailView: View {
     private static let sampleInterval: Double = 2
 
     var body: some View {
-        DetailPanelScaffold(title: systemInfo.chipName == "..." ? "CPU" : systemInfo.chipName) {
+        DetailPanelScaffold(title: "CPU", subtitle: systemInfo.chipName == "..." ? nil : systemInfo.chipName,
+                            icon: "cpu", iconColor: Color(red: 0.188, green: 0.69, blue: 0.78)) {
             PanelHero(
                 status: status.text,
                 statusColor: status.color,
@@ -60,7 +61,7 @@ struct CpuDetailView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(14)
+        .padding(12)
         .cardBackground(theme)
     }
 
@@ -68,7 +69,7 @@ struct CpuDetailView: View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(label)
-                .foregroundColor(theme.textTertiary)
+                .foregroundColor(theme.textSecondary)
             Text(cpuInfo.history.isEmpty ? "—" : "\(Int(value.rounded()))%")
                 .fontWeight(.semibold)
                 .foregroundColor(theme.textPrimary)
@@ -93,9 +94,9 @@ struct CpuDetailView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 11))
-                .foregroundColor(theme.textTertiary)
+                .foregroundColor(theme.textSecondary)
             Text(value)
-                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .font(.system(size: 17, weight: .medium).monospacedDigit())
                 .foregroundColor(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

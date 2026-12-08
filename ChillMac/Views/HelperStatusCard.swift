@@ -47,9 +47,7 @@ struct HelperStatusCard: View {
 
     private var collapsedRow: some View {
         HStack(spacing: 10) {
-            Image(systemName: "fan.fill")
-                .font(.system(size: 14))
-                .foregroundColor(theme.teal)
+            IconTile(symbol: "fan.fill", color: .accentColor, size: 20)
             Text("Fan control is off")
                 .font(.system(size: 13))
                 .foregroundColor(theme.textSecondary)
@@ -57,25 +55,20 @@ struct HelperStatusCard: View {
             Button("Set up…") { isCollapsed = false }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(theme.teal)
+                .foregroundColor(.accentColor)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
     }
 
     private var expandedCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 17))
-                    .foregroundColor(theme.teal)
-                    .frame(width: 36, height: 36)
-                    .background(theme.soft(theme.teal))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                IconTile(symbol: icon, color: .accentColor, size: 32)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     Text(explanation)
                         .font(.system(size: 12))
@@ -93,11 +86,11 @@ struct HelperStatusCard: View {
 
             if state == .needsInstall {
                 VStack(alignment: .leading, spacing: 5) {
-                    checkRow("Only touches fan speed — nothing else")
+                    checkRow("Only touches fan speed, nothing else")
                     checkRow("Fans go back to automatic when you quit")
                     checkRow("Remove it anytime in Settings")
                 }
-                .padding(.leading, 48)
+                .padding(.leading, 44)
             }
 
             HStack(spacing: 14) {
@@ -105,27 +98,27 @@ struct HelperStatusCard: View {
                     ProgressView().controlSize(.small)
                     Text(state == .needsApproval ? "Waiting…" : "Installing…")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(theme.textTertiary)
+                        .foregroundColor(theme.textSecondary)
                 } else if let action {
                     Button(action.label, action: action.perform)
-                        .buttonStyle(PrimaryButtonStyle(color: theme.teal))
+                        .buttonStyle(PrimaryButtonStyle(color: .accentColor))
                     Button("Not now") { isCollapsed = true }
                         .buttonStyle(.plain)
                         .font(.system(size: 13))
                         .foregroundColor(theme.textSecondary)
                 }
             }
-            .padding(.leading, 48)
+            .padding(.leading, 44)
         }
-        .padding(16)
+        .padding(14)
     }
 
     private func checkRow(_ text: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(theme.green)
-                .frame(width: 15)
+                .frame(width: 12)
             Text(text)
                 .font(.system(size: 12))
                 .foregroundColor(theme.textSecondary)
@@ -151,7 +144,7 @@ struct HelperStatusCard: View {
         switch state {
         case .checking: return "Checking fan control…"
         case .running: return "Fan control is on"
-        case .needsApproval: return "Almost there — approve in System Settings"
+        case .needsApproval: return "Almost there: approve in System Settings"
         case .needsInstall: return "Want cooler, quieter fans?"
         case .needsUpdate: return "Fan control needs a quick update"
         case .unresponsive: return "Fan control isn’t responding"

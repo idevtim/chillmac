@@ -7,7 +7,7 @@ struct DiskDetailView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        DetailPanelScaffold(title: volumeName) {
+        DetailPanelScaffold(title: volumeName, icon: "internaldrive", iconColor: Color(red: 0.039, green: 0.518, blue: 1.0)) {
             PanelHero(
                 status: status.text,
                 statusColor: status.color,
@@ -100,11 +100,11 @@ struct DiskDetailView: View {
                             .foregroundColor(theme.textQuaternary)
                     }
                     Text(cat.denied ? "Not counted" : SystemInfo.formatDiskBytes(cat.bytes))
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.system(size: 12).monospacedDigit())
                         .foregroundColor(cat.denied ? theme.textQuaternary : theme.textSecondary)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
         }
         .cardBackground(theme)
@@ -114,10 +114,7 @@ struct DiskDetailView: View {
 
     private var limitedAccessNotice: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 14))
-                .foregroundColor(theme.textTertiary)
-                .padding(.top, 1)
+            IconTile(symbol: "lock.fill", color: .gray, size: 20)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Some folders aren’t counted")
@@ -125,21 +122,16 @@ struct DiskDetailView: View {
                     .foregroundColor(theme.textPrimary)
                 Text("macOS needs your permission before ChillMac can measure \(systemInfo.deniedFolders.sorted().joined(separator: ", ")).")
                     .font(.system(size: 11))
-                    .foregroundColor(theme.textTertiary)
+                    .foregroundColor(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Allow access…", action: openPrivacySettings)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(theme.teal)
+                    .controlSize(.small)
                     .padding(.top, 2)
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(theme.textQuaternary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-        )
+        .padding(12)
+        .cardBackground(theme)
     }
 
     private func openPrivacySettings() {

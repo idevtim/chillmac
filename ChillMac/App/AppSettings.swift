@@ -25,12 +25,13 @@ enum PerformanceLevel: String, CaseIterable {
         }
     }
 
-    var icon: String {
+    /// More and more air from Quiet to Max, so the four read as steps up in intensity.
+    var symbol: String {
         switch self {
         case .low: return "wind"
-        case .medium: return "fan"
-        case .high: return "snowflake"
-        case .max: return "flame.fill"
+        case .medium: return "wind.circle"
+        case .high: return "wind.circle.fill"
+        case .max: return "tornado"
         }
     }
 }

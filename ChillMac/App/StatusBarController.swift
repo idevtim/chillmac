@@ -54,7 +54,7 @@ final class StatusBarController: NSObject {
         popover.behavior = .applicationDefined
         popover.animates = false
         popover.appearance = AppSettings.shared.nsAppearance
-        popover.contentSize = NSSize(width: 420, height: CGFloat(AppSettings.shared.popoverHeight))
+        popover.contentSize = NSSize(width: PopoverView.width, height: CGFloat(AppSettings.shared.popoverHeight))
 
         if let button = statusItem.button {
             button.image = Self.fanImage
@@ -117,7 +117,7 @@ final class StatusBarController: NSObject {
         // Live resize during drag — bypasses AppSettings for smooth performance
         heightObserver = NotificationCenter.default.addObserver(forName: .popoverHeightChanged, object: nil, queue: .main) { [weak self] notification in
             guard let self, let height = notification.userInfo?["height"] as? CGFloat else { return }
-            self.popover.contentSize = NSSize(width: 420, height: height)
+            self.popover.contentSize = NSSize(width: PopoverView.width, height: height)
         }
 
         // Close detail panel when height is reset from settings
@@ -346,9 +346,9 @@ final class StatusBarController: NSObject {
             )
         )
         let height = AppSettings.shared.fittedPopoverHeight ?? CGFloat(AppSettings.shared.popoverHeight)
-        hosting.view.frame = NSRect(x: 0, y: 0, width: 420, height: height)
+        hosting.view.frame = NSRect(x: 0, y: 0, width: PopoverView.width, height: height)
         hosting.view.appearance = AppSettings.shared.nsAppearance
-        popover.contentSize = NSSize(width: 420, height: height)
+        popover.contentSize = NSSize(width: PopoverView.width, height: height)
         return hosting
     }
 

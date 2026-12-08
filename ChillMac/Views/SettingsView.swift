@@ -37,14 +37,14 @@ struct SettingsView: View {
             SettingsHeader(title: "Settings", onBack: onDismiss)
 
             ScrollView(.vertical, showsIndicators: settings.showScrollIndicators) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     helperStatusRow
                     generalSection
                     menuBarSection
                     coolingSection
                     aboutSection
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 16)
             }
         }
@@ -69,9 +69,7 @@ struct SettingsView: View {
 
     private var helperSummary: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(helperIsHealthy ? theme.green : theme.orange)
-                .frame(width: 10, height: 10)
+            IconTile(symbol: "fan.fill", color: helperIsHealthy ? Color(red: 0.188, green: 0.69, blue: 0.78) : Color(red: 1.0, green: 0.624, blue: 0.039))
             VStack(alignment: .leading, spacing: 2) {
                 Text(helperIsHealthy ? "Fan control is on" : "Fan control is off")
                     .font(.system(size: 13, weight: .semibold))
@@ -90,7 +88,7 @@ struct SettingsView: View {
             Button(showingHelperActions ? "Done" : "Manage") { showingHelperActions.toggle() }
                 .buttonStyle(LinkButtonStyle())
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(theme.teal)
+                .foregroundColor(.accentColor)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -113,11 +111,12 @@ struct SettingsView: View {
         SettingsSection(title: "General") {
             SwitchRow(
                 title: "Open at login",
+                icon: "power", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576),
                 isOn: Binding(get: { settings.launchAtLogin }, set: { settings.setLaunchAtLogin($0) }),
-                tint: theme.teal
+                tint: .accentColor
             )
             CardDivider()
-            SettingsRow(title: "Appearance") {
+            SettingsRow(title: "Appearance", icon: "circle.lefthalf.filled", iconColor: Color(red: 0.369, green: 0.361, blue: 0.902)) {
                 Picker("", selection: Binding(
                     get: { settings.appearanceMode },
                     set: { settings.setAppearanceMode($0) }
@@ -132,7 +131,7 @@ struct SettingsView: View {
                 .fixedSize()
             }
             CardDivider()
-            SettingsRow(title: "Temperature units") {
+            SettingsRow(title: "Temperature units", icon: "thermometer.medium", iconColor: Color(red: 1.0, green: 0.271, blue: 0.227)) {
                 TemperatureUnitPicker(useFahrenheit: $settings.useFahrenheit)
             }
         }
@@ -142,7 +141,8 @@ struct SettingsView: View {
 
     private var menuBarSection: some View {
         SettingsSection(title: "Menu bar") {
-            SettingsRow(title: "Show temperature", caption: Text(settings.menuBarTemperature.explanation)) {
+            SettingsRow(title: "Show temperature", caption: Text(settings.menuBarTemperature.explanation),
+                        icon: "menubar.rectangle", iconColor: Color(red: 0.039, green: 0.518, blue: 1.0)) {
                 MenuBarTemperaturePicker(selection: $settings.menuBarTemperature, compact: true)
             }
         }
@@ -157,8 +157,9 @@ struct SettingsView: View {
                     title: "Save battery",
                     caption: Text("Let macOS run the fans when battery drops below ")
                         + Text("\(settings.batterySaverThreshold)%").fontWeight(.semibold).foregroundColor(theme.yellow),
+                    icon: "battery.25", iconColor: Color(red: 0.204, green: 0.78, blue: 0.349),
                     isOn: $settings.batterySaverEnabled,
-                    tint: theme.yellow
+                    tint: .accentColor
                 )
                 if settings.batterySaverEnabled {
                     Slider(
@@ -169,7 +170,6 @@ struct SettingsView: View {
                         in: 5...50,
                         step: 5
                     )
-                    .tint(theme.yellow)
                     .controlSize(.small)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
@@ -181,15 +181,17 @@ struct SettingsView: View {
             SwitchRow(
                 title: "Keep cooling while display sleeps",
                 caption: Text("Otherwise fans reset to automatic"),
+                icon: "display", iconColor: Color(red: 0.749, green: 0.353, blue: 0.949),
                 isOn: $settings.keepFansOnScreenSleep,
-                tint: theme.teal
+                tint: .accentColor
             )
             CardDivider()
             SwitchRow(
                 title: "Keep cooling with lid closed",
                 caption: Text("When plugged in and using an external display"),
+                icon: "laptopcomputer", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576),
                 isOn: $settings.keepFansClosedOnPower,
-                tint: theme.teal
+                tint: .accentColor
             )
         }
     }
@@ -198,7 +200,8 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         SettingsSection(title: "About") {
-            SettingsRow(title: "ChillMac \(updateController.currentVersion)", caption: updateCaption) {
+            SettingsRow(title: "ChillMac \(updateController.currentVersion)", caption: updateCaption,
+                        icon: "arrow.down.circle", iconColor: Color(red: 0.039, green: 0.518, blue: 1.0)) {
                 if updateController.isChecking {
                     ProgressView().controlSize(.small)
                 } else {
@@ -209,16 +212,16 @@ struct SettingsView: View {
                     }
                     .buttonStyle(LinkButtonStyle())
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(theme.teal)
+                    .foregroundColor(.accentColor)
                     .disabled(!updateController.canCheckForUpdates)
                 }
             }
             CardDivider()
             if let onShowWelcome {
-                LinkRow(title: "Show welcome again", action: onShowWelcome)
+                LinkRow(title: "Show welcome again", icon: "hand.wave", iconColor: Color(red: 1.0, green: 0.624, blue: 0.039), action: onShowWelcome)
                 CardDivider()
             }
-            LinkRow(title: "Advanced") {
+            LinkRow(title: "Advanced", icon: "gearshape.2", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576)) {
                 withAnimation(.easeInOut(duration: 0.2)) { showingAdvanced = true }
             }
         }
@@ -226,7 +229,7 @@ struct SettingsView: View {
 
     private var updateCaption: Text? {
         if updateController.updateAvailable, let version = updateController.latestVersion {
-            return Text("v\(version) available").foregroundColor(theme.teal)
+            return Text("v\(version) available").foregroundColor(.accentColor)
         }
         if updateController.hasChecked {
             return Text("You’re up to date").foregroundColor(theme.green)
@@ -254,13 +257,14 @@ private struct AdvancedSettingsView: View {
             SettingsHeader(title: "Advanced", onBack: onBack)
 
             ScrollView(.vertical, showsIndicators: settings.showScrollIndicators) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     SettingsSection(title: "Display") {
-                        SwitchRow(title: "Show scrollbars", isOn: $settings.showScrollIndicators, tint: theme.teal)
+                        SwitchRow(title: "Show scrollbars", icon: "arrow.up.and.down", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576), isOn: $settings.showScrollIndicators, tint: .accentColor)
                         CardDivider()
-                        SwitchRow(title: "Show FPS counter", isOn: $settings.showFPS, tint: theme.teal)
+                        SwitchRow(title: "Show FPS counter", icon: "speedometer", iconColor: Color(red: 1.0, green: 0.624, blue: 0.039), isOn: $settings.showFPS, tint: .accentColor)
                         CardDivider()
-                        SettingsRow(title: "Window height", caption: Text("Drag the handle at the bottom to resize")) {
+                        SettingsRow(title: "Window height", caption: Text("Drag the handle at the bottom to resize"),
+                                    icon: "arrow.up.and.down.square", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576)) {
                             if heightIsCustom {
                                 Button("Reset") {
                                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -271,7 +275,7 @@ private struct AdvancedSettingsView: View {
                                 }
                                 .buttonStyle(LinkButtonStyle())
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(theme.teal)
+                                .foregroundColor(.accentColor)
                             }
                         }
                     }
@@ -282,23 +286,25 @@ private struct AdvancedSettingsView: View {
                         SwitchRow(
                             title: "Keep Smart cooling on low battery",
                             caption: Text("Ignore Save battery while Smart cooling is on"),
+                            icon: "bolt.fill", iconColor: Color(red: 1.0, green: 0.624, blue: 0.039),
                             isOn: $settings.forcePerformanceOnBattery,
-                            tint: theme.orange
+                            tint: .accentColor
                         )
                     }
 
                     SettingsSection(title: "Diagnostics") {
-                        SettingsRow(title: "Export diagnostics", caption: Text("Save a system metrics log for troubleshooting")) {
+                        SettingsRow(title: "Export diagnostics", caption: Text("Save a system metrics log for troubleshooting"),
+                                    icon: "stethoscope", iconColor: Color(red: 0.557, green: 0.557, blue: 0.576)) {
                             Button("Export") {
                                 DiagnosticExporter.export(logger: DiagnosticLogger.shared, systemInfo: systemInfo, fanMonitor: fanMonitor)
                             }
                             .buttonStyle(LinkButtonStyle())
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(theme.teal)
+                            .foregroundColor(.accentColor)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 16)
             }
         }
@@ -368,24 +374,34 @@ struct SettingsHeader: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .semibold))
-            }
-            .buttonStyle(HoverIconButtonStyle(diameter: 30, tint: theme.teal, hoverTint: theme.teal))
-            .help("Back")
-            .padding(.leading, -6)
-            .keyboardShortcut(.cancelAction)
-
+        // A navigation bar: back button on the leading edge, title centred.
+        ZStack {
             Text(title)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(theme.textPrimary)
-            Spacer()
+
+            HStack {
+                Button(action: onBack) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("Back")
+                            .font(.system(size: 13))
+                    }
+                    .foregroundColor(.accentColor)
+                }
+                .buttonStyle(LinkButtonStyle())
+                .help("Back")
+                .keyboardShortcut(.cancelAction)
+                Spacer()
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
+        .frame(height: 44)
+        .overlay(alignment: .bottom) {
+            theme.rowDivider.frame(height: 1)
+        }
+        .padding(.bottom, 8)
     }
 }
 
@@ -410,22 +426,27 @@ struct SettingsSection<Content: View>: View {
 /// A full-width row that navigates or performs an action, with a trailing chevron.
 private struct LinkRow: View {
     let title: String
+    var icon: String? = nil
+    var iconColor: Color = .gray
     let action: () -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 10) {
+                if let icon {
+                    IconTile(symbol: icon, color: iconColor)
+                }
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13))
                     .foregroundColor(theme.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(theme.textQuaternary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())

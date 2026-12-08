@@ -20,7 +20,7 @@ struct TemperatureRowView: View {
             Spacer()
 
             Text(settings.formatTemperature(sensor.temperature))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
                 .foregroundColor(temperatureColor)
         }
         .padding(.horizontal, 12)

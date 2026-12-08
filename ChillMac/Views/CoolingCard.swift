@@ -27,9 +27,9 @@ struct CoolingCard: View {
                 ))
 
                 Text(mode.description)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundColor(theme.textSecondary)
-                    .lineSpacing(2)
+                    .lineSpacing(1)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let notice = monitor.fanControlNotice {
@@ -44,9 +44,7 @@ struct CoolingCard: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 12)
+            .padding(12)
 
             fanList
         }
@@ -56,24 +54,20 @@ struct CoolingCard: View {
     }
 
     private var batterySaverBanner: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "battery.25")
-                .font(.system(size: 13))
-                .foregroundColor(theme.yellow)
-            Text("Battery saver — fans set to auto")
+        HStack(spacing: 8) {
+            IconTile(symbol: "battery.25", color: .yellow, size: 20)
+            Text("Battery saver is on, so macOS runs the fans.")
+                .font(.system(size: 11))
+                .foregroundColor(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Override") { settings.forcePerformanceOnBattery = true }
+                .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundColor(theme.yellow)
-            Spacer()
-            Button(action: { settings.forcePerformanceOnBattery = true }) {
-                Text("Override")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(theme.orange)
-            }
-            .buttonStyle(.plain)
+                .foregroundColor(.accentColor)
         }
         .padding(8)
-        .background(theme.yellow.opacity(0.1))
-        .cornerRadius(8)
+        .background(theme.segmentedBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     @ViewBuilder
@@ -143,9 +137,9 @@ struct FanListPlaceholder: View {
 
 // MARK: - Mode picker
 
-/// Three-segment control with icons. Drawn by hand rather than as a native segmented
-/// `Picker`: macOS drops either the icon or the label there, and Smart's selected label is
-/// orange to match the rest of the Smart UI.
+/// Three-segment control drawn like a native macOS segmented control. Drawn by hand
+/// rather than as a segmented `Picker` so the segments fill the card's width and the
+/// hover state matches the rest of the popover.
 struct CoolingModePicker: View {
     @Binding var selection: CoolingMode
     @State private var hovered: CoolingMode?
@@ -157,21 +151,16 @@ struct CoolingModePicker: View {
                 let isSelected = selection == mode
                 let isHovered = hovered == mode && !isSelected
                 Button(action: { selection = mode }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: mode.icon)
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(mode.label)
-                            .font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundColor(isHovered ? theme.textPrimary : labelColor(mode, isSelected: isSelected))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isSelected ? selectedFill : isHovered ? hoverFill : Color.clear)
-                            .shadow(color: isSelected && theme.isLight ? .black.opacity(0.15) : .clear, radius: 1, y: 1)
-                    )
-                    .contentShape(Rectangle())
+                    Text(mode.label)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                        .foregroundColor(theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? selectedFill : isHovered ? hoverFill : Color.clear)
+                                .shadow(color: isSelected ? .black.opacity(theme.isLight ? 0.15 : 0.3) : .clear, radius: 1, y: 1)
+                        )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in
@@ -182,22 +171,16 @@ struct CoolingModePicker: View {
         }
         .animation(.easeInOut(duration: 0.12), value: hovered)
         .padding(2)
-        .background(theme.segmentedBg)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(theme.segmentedBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var selectedFill: Color {
-        theme.isLight ? .white : Color.white.opacity(0.18)
+        theme.isLight ? .white : Color.white.opacity(0.2)
     }
 
     /// Halfway to selected, so a hovered segment reads as clickable without looking chosen.
     private var hoverFill: Color {
-        theme.isLight ? Color.white.opacity(0.55) : Color.white.opacity(0.09)
-    }
-
-    private func labelColor(_ mode: CoolingMode, isSelected: Bool) -> Color {
-        guard isSelected else { return theme.textSecondary }
-        return mode == .smart ? theme.orange : theme.textPrimary
+        theme.isLight ? Color.white.opacity(0.5) : Color.white.opacity(0.08)
     }
 }
 
@@ -217,15 +200,10 @@ struct IntensityGrid: View {
                 }
             }
 
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 12))
-                    .foregroundColor(theme.orange)
-                Text(selection.description)
-                    .font(.system(size: 12))
-                    .foregroundColor(theme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(selection.description)
+                .font(.system(size: 11))
+                .foregroundColor(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -233,23 +211,20 @@ struct IntensityGrid: View {
         let isSelected = selection == level
         let isHovered = hovered == level && !isSelected
         return Button(action: { withAnimation(.easeInOut(duration: 0.15)) { selection = level } }) {
-            VStack(spacing: 4) {
-                Image(systemName: level.icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(isSelected ? theme.orange : isHovered ? theme.textSecondary : theme.textTertiary)
-                    .frame(height: 20)
+            VStack(spacing: 3) {
+                Image(systemName: level.symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(height: 18)
                 Text(level.label)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
+                    .font(.system(size: 11, weight: .medium))
             }
+            .foregroundColor(isSelected ? .white : theme.textPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(isSelected ? theme.soft(theme.orange) : isHovered ? theme.cardBgHover : theme.segmentedBg)
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(isSelected ? theme.orange : isHovered ? theme.orange.opacity(0.4) : Color.clear, lineWidth: 1)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(isHovered ? theme.cardBgHover : theme.segmentedBg))
             )
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

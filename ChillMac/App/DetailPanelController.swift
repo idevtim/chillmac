@@ -30,7 +30,7 @@ final class DetailPanelController {
         guard let mainWindow = mainPopover.contentViewController?.view.window else { return }
         let mainFrame = mainWindow.frame
 
-        let panelWidth: CGFloat = 370
+        let panelWidth = DetailPanelScaffold<EmptyView>.width
         let panelHeight = CGFloat(AppSettings.shared.detailPanelHeight)
 
         // Position to the left of the main popover, top-aligned with content (below the arrow)
@@ -49,6 +49,8 @@ final class DetailPanelController {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
+        // The material behind the content follows the panel's appearance, so match the popover.
+        panel.appearance = AppSettings.shared.nsAppearance
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovable = false
@@ -61,7 +63,7 @@ final class DetailPanelController {
                     self?.close()
                 }
                 .padding(.top, 20)
-                .padding(.trailing, 16)
+                .padding(.trailing, 14)
             }
         )
 
@@ -165,10 +167,12 @@ struct DetailPanelCloseButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 11, weight: .bold))
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 18))
+                .symbolRenderingMode(.hierarchical)
         }
-        .buttonStyle(HoverIconButtonStyle(diameter: 26, restingFill: theme.ringTrack, tint: theme.textSecondary))
+        .buttonStyle(HoverIconButtonStyle(diameter: 22, tint: theme.textQuaternary, hoverTint: theme.textSecondary))
+        .keyboardShortcut(.cancelAction)
         .accessibilityLabel("Close")
     }
 }

@@ -5,7 +5,8 @@ struct MemoryDetailView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        DetailPanelScaffold(title: "Memory") {
+        DetailPanelScaffold(title: "Memory", subtitle: "\(Int((Double(memoryInfo.totalMemory) / 1_073_741_824).rounded())) GB unified memory",
+                            icon: "memorychip", iconColor: Color(red: 0.204, green: 0.78, blue: 0.349)) {
             PanelHero(
                 status: status.text,
                 statusColor: status.color,
@@ -111,7 +112,7 @@ struct MemoryDetailView: View {
                             .foregroundColor(theme.textPrimary)
                         Text(label)
                             .font(.system(size: 11))
-                            .foregroundColor(theme.textTertiary)
+                            .foregroundColor(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

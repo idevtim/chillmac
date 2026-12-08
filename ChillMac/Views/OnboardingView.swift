@@ -43,7 +43,7 @@ struct OnboardingView: View {
             content
         }
         .frame(width: 680, height: 480)
-        .background(theme.backgroundGradient)
+        .background(VisualEffectBackground(material: .windowBackground))
         .onChange(of: monitor.helperState) { state in
             helperStateChanged(state)
         }
@@ -139,8 +139,8 @@ struct OnboardingView: View {
         return HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .strokeBorder(isDone || isCurrent ? theme.teal : theme.track, lineWidth: 1.5)
-                    .background(Circle().fill(isDone ? theme.teal : Color.clear))
+                    .strokeBorder(isDone || isCurrent ? Color.accentColor : theme.track, lineWidth: 1.5)
+                    .background(Circle().fill(isDone ? Color.accentColor : Color.clear))
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: 9, weight: .bold))
@@ -148,7 +148,7 @@ struct OnboardingView: View {
                 } else {
                     Text("\(item.rawValue + 1)")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(isCurrent ? theme.teal : theme.textQuaternary)
+                        .foregroundColor(isCurrent ? Color.accentColor : theme.textQuaternary)
                 }
             }
             .frame(width: 20, height: 20)
@@ -194,13 +194,12 @@ struct OnboardingView: View {
     private func header(_ title: String, subtitle: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if step != .welcome && step != .done {
-                Text("STEP \(step.rawValue + 1) OF \(Step.allCases.count)")
-                    .font(.system(size: 12, weight: .semibold))
-                    .tracking(1)
-                    .foregroundColor(theme.orange)
+                Text("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+                    .font(.system(size: 12))
+                    .foregroundColor(theme.textSecondary)
             }
             Text(title)
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundColor(theme.textPrimary)
             if let subtitle {
                 Text(subtitle)
@@ -218,7 +217,7 @@ struct OnboardingView: View {
         HStack(spacing: 10) {
             switch step {
             case .fanControl where monitor.helperState != .running:
-                textLink("Skip — just monitor") { go(to: .menuBar) }
+                textLink("Skip, just monitor") { go(to: .menuBar) }
             case .approve:
                 textLink("Do this later") { go(to: .menuBar) }
             default:
@@ -238,7 +237,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var primaryButton: some View {
-        let style = PrimaryButtonStyle(color: theme.teal, horizontalPadding: 18, cornerRadius: 7)
+        let style = PrimaryButtonStyle(color: .accentColor, horizontalPadding: 18, cornerRadius: 7)
         switch step {
         case .welcome:
             Button("Get started") { go(to: .fanControl) }
@@ -311,9 +310,9 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Welcome to ChillMac")
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.system(size: 26, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
-                Text("See how hot your Mac is running and keep it cooler — right from the menu bar. Setup takes about a minute.")
+                Text("See how hot your Mac is running and keep it cooler, right from the menu bar. Setup takes about a minute.")
                     .font(.system(size: 13))
                     .foregroundColor(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -323,10 +322,10 @@ struct OnboardingView: View {
                 featureRow(icon: "thermometer.medium", color: theme.green,
                            title: "Know when it’s warm",
                            caption: "Temperatures, CPU, memory, battery and disk in one glance")
-                featureRow(icon: "fan.fill", color: theme.orange,
+                featureRow(icon: "fan.fill", color: .accentColor,
                            title: "Cool it down",
                            caption: "Smart fan curves that react before your Mac slows down")
-                featureRow(icon: "checkmark.shield.fill", color: theme.teal,
+                featureRow(icon: "checkmark.shield.fill", color: .indigo,
                            title: "Safe by default",
                            caption: "Fans always return to automatic when ChillMac quits")
             }
@@ -336,10 +335,7 @@ struct OnboardingView: View {
 
     private func featureRow(icon: String, color: Color, title: String, caption: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
-                .foregroundColor(color)
-                .frame(width: 26)
+            IconTile(symbol: icon, color: color, size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
@@ -362,9 +358,9 @@ struct OnboardingView: View {
             }
 
             HStack(alignment: .top, spacing: 12) {
-                promiseCard(title: "THE HELPER WILL", titleColor: theme.green, icon: "checkmark", iconColor: theme.green,
+                promiseCard(title: "The helper will", titleColor: theme.textSecondary, icon: "checkmark", iconColor: theme.green,
                             items: ["Set fan speeds", "Reset fans on quit or crash", "Only talk to signed ChillMac"])
-                promiseCard(title: "IT WILL NEVER", titleColor: theme.textTertiary, icon: "xmark", iconColor: theme.textTertiary,
+                promiseCard(title: "It will never", titleColor: theme.textSecondary, icon: "xmark", iconColor: theme.textSecondary,
                             items: ["Read your files", "Send data anywhere", "Change other settings"])
             }
 
@@ -372,10 +368,10 @@ struct OnboardingView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.left.forwardslash.chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("Open source — read the helper’s code")
-                        .font(.system(size: 12, weight: .medium))
+                    Text("Open source: read the helper’s code")
+                        .font(.system(size: 12))
                 }
-                .foregroundColor(theme.teal)
+                .foregroundColor(.accentColor)
             }
             .buttonStyle(.plain)
 
@@ -397,8 +393,7 @@ struct OnboardingView: View {
     private func promiseCard(title: String, titleColor: Color, icon: String, iconColor: Color, items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(1)
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(titleColor)
             ForEach(items, id: \.self) { item in
                 HStack(spacing: 8) {
@@ -413,7 +408,7 @@ struct OnboardingView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(12)
         .cardBackground(theme, radius: 10)
     }
 
@@ -427,7 +422,7 @@ struct OnboardingView: View {
                 CardDivider()
                 numberedRow(2, Text("Under ") + Text("Allow in the Background").bold() + Text(", turn on ") + Text("ChillMac").bold())
                 CardDivider()
-                numberedRow(3, Text("Come back — we’ll notice automatically"))
+                numberedRow(3, Text("Come back here. ChillMac notices automatically"))
             }
             .cardBackground(theme, radius: 10)
 
@@ -438,29 +433,26 @@ struct OnboardingView: View {
                     .foregroundColor(theme.textSecondary)
                 Spacer()
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(theme.textQuaternary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            )
+            .cardBackground(theme, radius: 10)
         }
     }
 
     private func numberedRow(_ number: Int, _ text: Text) -> some View {
         HStack(spacing: 12) {
             Text("\(number)")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(theme.teal)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(theme.soft(theme.teal)))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.accentColor))
             text
                 .font(.system(size: 13))
                 .foregroundColor(theme.textPrimary)
             Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
     }
 
     private var coolingStep: some View {
@@ -477,17 +469,11 @@ struct OnboardingView: View {
             }
 
             if cooling == .smart {
-                HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Intensity")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(theme.textPrimary)
-                    Picker("", selection: $level) {
-                        ForEach(PerformanceLevel.allCases, id: \.self) { level in
-                            Text(level.label).tag(level)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    IntensityGrid(selection: $level)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -501,17 +487,14 @@ struct OnboardingView: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .strokeBorder(isSelected ? theme.teal : theme.track, lineWidth: 1.5)
+                        .strokeBorder(isSelected ? Color.accentColor : theme.track, lineWidth: 1.5)
                     if isSelected {
-                        Circle().fill(theme.teal).frame(width: 8, height: 8)
+                        Circle().fill(Color.accentColor).frame(width: 8, height: 8)
                     }
                 }
                 .frame(width: 16, height: 16)
 
-                Image(systemName: icon)
-                    .font(.system(size: 15))
-                    .foregroundColor(isSelected ? (mode == .smart ? theme.orange : theme.teal) : theme.textTertiary)
-                    .frame(width: 20)
+                IconTile(symbol: icon, color: isSelected ? .accentColor : .gray, size: 24)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
@@ -519,13 +502,12 @@ struct OnboardingView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(theme.textPrimary)
                         if recommended {
-                            Text("RECOMMENDED")
-                                .font(.system(size: 9, weight: .bold))
-                                .tracking(0.6)
-                                .foregroundColor(theme.orange)
+                            Text("Recommended")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.accentColor)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(theme.soft(theme.orange)))
+                                .background(Capsule().fill(theme.soft(.accentColor)))
                         }
                     }
                     Text(caption)
@@ -542,7 +524,7 @@ struct OnboardingView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? theme.teal : theme.rowDivider, lineWidth: 1.5)
+                    .strokeBorder(isSelected ? Color.accentColor : theme.rowDivider, lineWidth: isSelected ? 1.5 : 1)
             )
             .contentShape(Rectangle())
         }
@@ -563,12 +545,12 @@ struct OnboardingView: View {
                             .foregroundColor(theme.textPrimary)
                         Text(menuBar.explanation)
                             .font(.system(size: 11))
-                            .foregroundColor(theme.textQuaternary)
+                            .foregroundColor(theme.textSecondary)
                     }
                     MenuBarTemperaturePicker(selection: $menuBar)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
                 CardDivider()
                 SettingsRow(title: "Temperature units") {
                     TemperatureUnitPicker(useFahrenheit: $settings.useFahrenheit)
@@ -588,9 +570,9 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("You’re all set")
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: 22, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
-                Text("ChillMac lives in your menu bar — look for the fan icon at the top right of your screen.")
+                Text("ChillMac lives in your menu bar. Look for the fan icon at the top right of your screen.")
                     .font(.system(size: 13))
                     .foregroundColor(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -609,7 +591,7 @@ struct OnboardingView: View {
                 title: "Open ChillMac when I log in",
                 caption: Text("So your cooling settings are always active"),
                 isOn: $openAtLogin,
-                tint: theme.teal
+                tint: .accentColor
             )
             .cardBackground(theme, radius: 10)
         }
@@ -637,7 +619,7 @@ struct OnboardingView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(theme.textSecondary)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 9)
     }
 }

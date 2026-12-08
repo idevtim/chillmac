@@ -12,7 +12,8 @@ struct TemperatureDetailView: View {
     @State private var expandedGroups: Set<String>? = TemperatureDetailView.sessionExpandedGroups
 
     var body: some View {
-        DetailPanelScaffold(title: "Temperatures") {
+        DetailPanelScaffold(title: "Temperatures", subtitle: monitor.sensors.isEmpty ? nil : "\(monitor.sensors.count) sensors",
+                            icon: "thermometer.medium", iconColor: Color(red: 1.0, green: 0.271, blue: 0.227)) {
             Text(intro)
                 .font(.system(size: 13))
                 .foregroundColor(theme.textSecondary)
@@ -89,7 +90,7 @@ struct TemperatureDetailView: View {
                 caption("Hottest", hottest)
             }
         }
-        .padding(14)
+        .padding(12)
         .cardBackground(theme)
     }
 
@@ -105,7 +106,7 @@ struct TemperatureDetailView: View {
     private func caption(_ label: String, _ celsius: Double) -> some View {
         HStack(spacing: 3) {
             Text(label)
-                .foregroundColor(theme.textTertiary)
+                .foregroundColor(theme.textSecondary)
             Text(settings.formatBadgeTemperature(celsius))
                 .fontWeight(.semibold)
                 .foregroundColor(theme.tempColor(celsius))
@@ -169,7 +170,7 @@ struct TemperatureDetailView: View {
                     HStack(spacing: 10) {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(theme.textTertiary)
+                            .foregroundColor(theme.textSecondary)
                             .frame(width: 16)
                         Text(group.id)
                             .font(.system(size: 14, weight: .semibold))
@@ -179,10 +180,10 @@ struct TemperatureDetailView: View {
                             .foregroundColor(theme.textQuaternary)
                         Spacer()
                         Text(settings.formatTemperature(group.hottest))
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 13, weight: .semibold).monospacedDigit())
                             .foregroundColor(theme.tempColor(group.hottest))
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .contentShape(Rectangle())
                 }
@@ -214,7 +215,7 @@ struct TemperatureDetailView: View {
             ProgressBar(fraction: sensor.temperature / 100, color: color, height: 4)
                 .frame(width: 60)
             Text(settings.formatTemperature(sensor.temperature))
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(size: 12).monospacedDigit())
                 .foregroundColor(color)
                 .frame(width: 58, alignment: .trailing)
         }

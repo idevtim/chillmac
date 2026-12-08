@@ -2,8 +2,6 @@ import SwiftUI
 
 struct AppTheme {
     let isLight: Bool
-    let bgGradientTop: Color
-    let bgGradientBottom: Color
 
     let textPrimary: Color
     let textSecondary: Color
@@ -24,18 +22,16 @@ struct AppTheme {
 
     static let dark = AppTheme(
         isLight: false,
-        bgGradientTop: Color(red: 0.06, green: 0.12, blue: 0.20),
-        bgGradientBottom: Color(red: 0.04, green: 0.08, blue: 0.14),
-        textPrimary: .white,
-        textSecondary: .white.opacity(0.6),
-        textTertiary: .white.opacity(0.5),
-        textQuaternary: .white.opacity(0.4),
+        textPrimary: Color(white: 0.96),
+        textSecondary: Color(red: 0.682, green: 0.682, blue: 0.698),
+        textTertiary: Color(red: 0.62, green: 0.62, blue: 0.64),
+        textQuaternary: Color(red: 0.56, green: 0.56, blue: 0.58),
         textSubtle: .white.opacity(0.3),
-        cardBg: Color.white.opacity(0.07),
-        cardBgSecondary: Color.white.opacity(0.06),
-        cardBgClickable: Color.white.opacity(0.10),
-        cardBgHover: Color.white.opacity(0.14),
-        footerBg: Color.black.opacity(0.25),
+        cardBg: Color.white.opacity(0.06),
+        cardBgSecondary: Color.white.opacity(0.05),
+        cardBgClickable: Color.white.opacity(0.09),
+        cardBgHover: Color.white.opacity(0.12),
+        footerBg: Color.clear,
         divider: Color.white.opacity(0.1),
         dividerSubtle: Color.white.opacity(0.06),
         gridLine: Color.white.opacity(0.06),
@@ -44,18 +40,16 @@ struct AppTheme {
 
     static let light = AppTheme(
         isLight: true,
-        bgGradientTop: Color(red: 0.94, green: 0.95, blue: 0.97),
-        bgGradientBottom: Color(red: 0.89, green: 0.91, blue: 0.94),
-        textPrimary: Color(red: 0.08, green: 0.08, blue: 0.10),
-        textSecondary: Color(red: 0.25, green: 0.27, blue: 0.30),
-        textTertiary: Color(red: 0.35, green: 0.37, blue: 0.40),
-        textQuaternary: Color(red: 0.45, green: 0.47, blue: 0.50),
-        textSubtle: Color(red: 0.60, green: 0.62, blue: 0.65),
-        cardBg: Color.white.opacity(0.75),
-        cardBgSecondary: Color.white.opacity(0.60),
+        textPrimary: Color(red: 0.114, green: 0.114, blue: 0.122),
+        textSecondary: Color(red: 0.369, green: 0.369, blue: 0.388),
+        textTertiary: Color(red: 0.369, green: 0.369, blue: 0.388),
+        textQuaternary: Color(red: 0.43, green: 0.43, blue: 0.45),
+        textSubtle: Color(red: 0.56, green: 0.56, blue: 0.58),
+        cardBg: Color.white.opacity(0.7),
+        cardBgSecondary: Color.white.opacity(0.55),
         cardBgClickable: Color.white.opacity(0.85),
-        cardBgHover: Color.white.opacity(0.95),
-        footerBg: Color.black.opacity(0.08),
+        cardBgHover: Color.black.opacity(0.08),
+        footerBg: Color.clear,
         divider: Color.black.opacity(0.12),
         dividerSubtle: Color.black.opacity(0.06),
         gridLine: Color.black.opacity(0.08),
@@ -69,7 +63,7 @@ struct AppTheme {
     // MARK: - Accents
     //
     // System colours in dark mode. In light mode each is darkened so it still reads as text
-    // on the pale gradient, the same reasoning the old `perfAccentColor` applied to orange.
+    // on the pale material, the same reasoning the old `perfAccentColor` applied to orange.
 
     var green: Color { isLight ? Color(red: 0.118, green: 0.620, blue: 0.275) : Color(red: 0.188, green: 0.820, blue: 0.345) }
     var teal: Color { isLight ? Color(red: 0.055, green: 0.592, blue: 0.678) : Color(red: 0.251, green: 0.784, blue: 0.878) }
@@ -96,12 +90,29 @@ struct AppTheme {
         return green
     }
 
-    var backgroundGradient: LinearGradient {
-        LinearGradient(
-            colors: [bgGradientTop, bgGradientBottom],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+    /// The system popover material behind every surface, so ChillMac reads like Control
+    /// Center rather than a custom-painted window. Follows the window's appearance, which
+    /// the popover, panels and onboarding window all set from `AppSettings.nsAppearance`.
+    var background: some View {
+        VisualEffectBackground(material: .popover)
+    }
+}
+
+/// `NSVisualEffectView` for SwiftUI. Always active, because detail panels never become key
+/// and an inactive material would go flat grey.
+struct VisualEffectBackground: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
     }
 }
 

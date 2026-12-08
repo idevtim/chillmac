@@ -82,7 +82,7 @@ ChillMac/
     CpuDetailView     CPU detail panel (usage graph, uptime, temperature, top consumers)
     MemoryDetailView  Memory detail panel (donut chart, pressure, swap, top consumers)
     BatteryDetailView Battery detail panel (charge gauge, health, cycles, temperature)
-    DiskDetailView    Disk detail panel (category donut chart, usage, SSD temperature)
+    DiskDetailView    Disk detail panel (category stacked bar, usage, SSD temperature)
   Fan/              - Data models and monitoring engines
     FanMonitor        ObservableObject polling SMC every 2s for fan + temperature data
     FanInfo           Fan data model (RPM, min/max, mode)
@@ -134,11 +134,18 @@ scripts/
 
 ## UI Design
 
-- Dark blue-green gradient background
-- Card-based layout with semi-transparent rounded rectangles
-- Clickable info cards with hover effects and chevron indicators
-- 420x640 main popover, 370x560 detail panels
-- Footer with quit button, app name, and °F/°C toggle
+Native macOS look, modelled on Control Center and System Settings:
+
+- System popover material behind every surface (`AppTheme.background`, an `NSVisualEffectView`);
+  panels and the onboarding window set their appearance from `AppSettings.nsAppearance` so it matches
+- Grouped rounded boxes (`cardBackground`, 10pt radius) with hover-highlighted rows and chevrons
+- SF Symbols throughout, weight matched to adjacent text; level variants where a value changes
+  (battery level, thermometer by thermal status, wind to tornado for Smart levels)
+- `IconTile`: white symbol on a coloured rounded square, for vitals rows, panel headers and Settings rows
+- Menu bar icon is the `fan.fill` template, the same symbol as the Left Fan / Right Fan rows;
+  the update badge is the download arrow in its bottom-right corner
+- 360pt-wide popover and detail panels; popover ends with "Settings…" and "Quit ChillMac" menu items
+- System accent colour for buttons, links and switches
 
 ## No Tests
 

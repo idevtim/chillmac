@@ -31,12 +31,6 @@ struct FanRowView: View {
         return (fan.currentRPM - fan.minRPM) / (fan.maxRPM - fan.minRPM)
     }
 
-    private var rpmColor: Color {
-        if rpmPercent > 0.8 { return theme.red }
-        if rpmPercent > 0.5 { return theme.orange }
-        return theme.green
-    }
-
     /// Share of the fan's range the current target asks for.
     private var targetPercent: Int {
         guard fan.maxRPM > fan.minRPM else { return 0 }
@@ -47,15 +41,15 @@ struct FanRowView: View {
     private var ownerLine: (text: String, color: Color) {
         switch mode {
         case nil:
-            return ("macOS", theme.textQuaternary)
+            return ("Run by macOS", theme.textSecondary)
         case .auto:
-            return ("Run by macOS", theme.textTertiary)
+            return ("Run by macOS", theme.textSecondary)
         case .smart:
             if monitor.batterySaverActive { return ("Battery saver · run by macOS", theme.yellow) }
             let pct = targetPercent
-            return (pct < 1 ? "Smart cooling · idling" : "Smart cooling · \(pct)%", theme.orange)
+            return (pct < 1 ? "Smart cooling · idling" : "Smart cooling · \(pct)%", theme.textSecondary)
         case .manual:
-            return ("Fixed at \(max(targetPercent, 0))%", theme.textTertiary)
+            return ("Fixed at \(max(targetPercent, 0))%", theme.textSecondary)
         }
     }
 
@@ -64,14 +58,14 @@ struct FanRowView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
                 SpinningFanIcon(rpm: fan.currentRPM, maxRPM: fan.maxRPM,
-                                color: fan.currentRPM > 0 ? theme.green : theme.textSubtle)
+                                color: fan.currentRPM > 0 ? theme.textSecondary : theme.textSubtle)
 
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(fan.name)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13))
                         .foregroundColor(theme.textPrimary)
                     Text(ownerLine.text)
                         .font(.system(size: 11))
@@ -81,44 +75,44 @@ struct FanRowView: View {
                 Spacer()
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(Int(fan.currentRPM.rounded()))")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(rpmColor)
+                    Text(Int(fan.currentRPM.rounded()).formatted())
+                        .font(.system(size: 13).monospacedDigit())
+                        .foregroundColor(theme.textPrimary)
                     Text("RPM")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(theme.textTertiary)
+                        .font(.system(size: 11))
+                        .foregroundColor(theme.textSecondary)
                 }
             }
 
             if showsSlider {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     Slider(value: targetRPM, in: sliderRange, step: 100)
-                        .tint(theme.green)
                         .controlSize(.small)
 
                     HStack {
                         Text("Quietest")
                         Spacer()
                         Text("\(Int(targetRPM.wrappedValue).formatted()) RPM")
-                            .fontWeight(.medium)
-                            .foregroundColor(theme.textSecondary)
+                            .monospacedDigit()
                         Spacer()
                         Text("Fastest")
                     }
                     .font(.system(size: 11))
-                    .foregroundColor(theme.textQuaternary)
+                    .foregroundColor(theme.textSecondary)
                 }
-                .padding(.leading, 30)
                 .transition(.opacity.combined(with: .move(edge: .top)))
+            } else {
+                ProgressBar(fraction: min(max(rpmPercent, 0), 1), color: .accentColor, height: 4)
+                    .accessibilityHidden(true)
             }
 
             if let error = errorMessage {
                 Text(error)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundColor(theme.red)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 10)
     }
 
@@ -171,8 +165,9 @@ private struct SpinningFanIcon: View {
 
     private var glyph: some View {
         Image(systemName: "fan.fill")
-            .font(.system(size: 20))
+            .font(.system(size: 16))
             .foregroundColor(color)
+            .frame(width: 20, height: 20)
     }
 
     private func angle(at date: Date) -> Double {

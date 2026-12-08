@@ -36,19 +36,44 @@ struct CardDivider: View {
     }
 }
 
-/// Title, optional caption and a trailing control, padded as a card row.
+/// White SF Symbol on a coloured rounded square, the way System Settings marks its rows.
+struct IconTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 20
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            .fill(color)
+            .frame(width: size, height: size)
+            .overlay(
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.55, weight: .medium))
+                    .foregroundColor(.white)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// Title, optional caption and a trailing control, padded as a card row. An optional
+/// `IconTile` leads the row, as in System Settings.
 struct SettingsRow<Trailing: View>: View {
     let title: String
     var caption: Text? = nil
+    var icon: String? = nil
+    var iconColor: Color = .gray
     @ViewBuilder let trailing: () -> Trailing
 
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
+            if let icon {
+                IconTile(symbol: icon, color: iconColor)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13))
                     .foregroundColor(theme.textPrimary)
                 if let caption {
                     caption
@@ -60,8 +85,8 @@ struct SettingsRow<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
     }
 }
 
@@ -69,11 +94,13 @@ struct SettingsRow<Trailing: View>: View {
 struct SwitchRow: View {
     let title: String
     var caption: Text? = nil
+    var icon: String? = nil
+    var iconColor: Color = .gray
     @Binding var isOn: Bool
     var tint: Color
 
     var body: some View {
-        SettingsRow(title: title, caption: caption) {
+        SettingsRow(title: title, caption: caption, icon: icon, iconColor: iconColor) {
             Toggle(isOn: $isOn) { EmptyView() }
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -86,15 +113,15 @@ struct SwitchRow: View {
 /// Filled teal button used for the main action of a card or onboarding step.
 struct PrimaryButtonStyle: ButtonStyle {
     var color: Color
-    var horizontalPadding: CGFloat = 14
-    var cornerRadius: CGFloat = 8
+    var horizontalPadding: CGFloat = 12
+    var cornerRadius: CGFloat = 6
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 13, weight: .medium))
             .foregroundColor(.white)
             .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, 7)
+            .padding(.vertical, 5)
             .background(color.opacity(configuration.isPressed ? 0.8 : 1))
             .cornerRadius(cornerRadius)
             .contentShape(Rectangle())
@@ -202,10 +229,16 @@ struct RowButtonStyle: ButtonStyle {
 
 // MARK: - Detail panels
 
-/// Chrome every detail panel shares: gradient, 24pt title, scrolling content, resize handle.
-/// The close button is overlaid by `DetailPanelController`.
+/// Chrome every detail panel shares: system material, an icon tile with title and subtitle,
+/// scrolling content and a resize handle. The close button is overlaid by
+/// `DetailPanelController`.
 struct DetailPanelScaffold<Content: View>: View {
+    static var width: CGFloat { 360 }
+
     let title: String
+    var subtitle: String? = nil
+    var icon: String? = nil
+    var iconColor: Color = .blue
     @ViewBuilder let content: () -> Content
 
     @Environment(\.theme) private var theme
@@ -213,24 +246,37 @@ struct DetailPanelScaffold<Content: View>: View {
 
     var body: some View {
         ZStack {
-            theme.backgroundGradient
+            theme.background
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(theme.textPrimary)
-                    .lineLimit(1)
-                    .padding(.leading, 20)
-                    .padding(.trailing, 56)
-                    .padding(.top, 18)
-                    .padding(.bottom, 12)
+                HStack(spacing: 10) {
+                    if let icon {
+                        IconTile(symbol: icon, color: iconColor, size: 28)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(theme.textPrimary)
+                            .lineLimit(1)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.system(size: 11))
+                                .foregroundColor(theme.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 48)
+                .padding(.top, 16)
+                .padding(.bottom, 12)
 
                 ScrollView(.vertical, showsIndicators: AppSettings.shared.showScrollIndicators) {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         content()
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
                 }
 
                 PanelResizeHandle(panelHeight: $panelHeight) {
@@ -238,7 +284,7 @@ struct DetailPanelScaffold<Content: View>: View {
                 }
             }
         }
-        .frame(width: 370, height: panelHeight)
+        .frame(width: Self.width, height: panelHeight)
     }
 }
 
@@ -255,24 +301,24 @@ struct PanelHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(status)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(statusColor)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(value)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .medium).monospacedDigit())
                     .foregroundColor(theme.textPrimary)
                 Text(context)
-                    .font(.system(size: 14))
-                    .foregroundColor(theme.textTertiary)
+                    .font(.system(size: 12))
+                    .foregroundColor(theme.textSecondary)
                 Spacer(minLength: 0)
                 if let trailing {
                     Text(trailing)
                         .font(.system(size: 11))
-                        .foregroundColor(theme.textQuaternary)
+                        .foregroundColor(theme.textSecondary)
                 }
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -291,29 +337,26 @@ struct PanelValueRow<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 15))
-                    .foregroundColor(iconColor)
-                    .frame(width: 20)
+                IconTile(symbol: icon, color: iconColor, size: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 13))
                         .foregroundColor(theme.textPrimary)
                     if let caption {
                         Text(caption)
                             .font(.system(size: 11))
-                            .foregroundColor(theme.textQuaternary)
+                            .foregroundColor(theme.textSecondary)
                     }
                 }
                 Spacer(minLength: 8)
                 Text(value)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13).monospacedDigit())
                     .foregroundColor(valueColor ?? theme.textSecondary)
             }
             accessory()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
     }
 }
 
@@ -346,7 +389,7 @@ struct TopConsumerRow: View {
                         .foregroundColor(color.opacity(0.5))
                 }
             }
-            .frame(width: 22, height: 22)
+            .frame(width: 20, height: 20)
 
             Text(name)
                 .font(.system(size: 13))
@@ -358,19 +401,47 @@ struct TopConsumerRow: View {
             ProgressBar(fraction: fraction, color: color, height: 4)
 
             Text(value)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(size: 12).monospacedDigit())
                 .foregroundColor(theme.textSecondary)
                 .frame(width: 64, alignment: .trailing)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 }
 
 /// Rounded card background used throughout.
 extension View {
-    func cardBackground(_ theme: AppTheme, radius: CGFloat = 12) -> some View {
+    func cardBackground(_ theme: AppTheme, radius: CGFloat = 10) -> some View {
         background(theme.cardBg)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+/// A row in the popover's bottom menu ("Settings…", "Quit ChillMac"): highlights in the
+/// accent colour under the pointer, like an `NSMenu` item.
+struct MenuItemButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MenuItemLabel(configuration: configuration)
+    }
+
+    private struct MenuItemLabel: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.theme) private var theme
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13))
+                .foregroundColor(isHovered ? .white : theme.textPrimary)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(isHovered ? Color.accentColor : Color.clear)
+                )
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
     }
 }
