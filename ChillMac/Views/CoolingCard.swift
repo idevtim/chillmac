@@ -107,6 +107,12 @@ private struct FanControlNoticeView: View {
             case .refused(let reason):
                 Image(systemName: "exclamationmark.triangle.fill")
                 Text("macOS kept control of the fans. \(reason ?? "The helper did not say why.")")
+            case .releaseFailed(let reason):
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text("A fan would not go back to macOS and may be stuck at its last speed. \(reason.map { $0 + " " } ?? "")Choose Automatic again, or quit ChillMac, to release it.")
+            case .sensorsUnavailable:
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text("ChillMac can’t read the CPU or GPU temperature right now, so macOS is running the fans until it can.")
             }
         }
         .font(.system(size: 12))

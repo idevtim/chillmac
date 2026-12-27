@@ -129,7 +129,17 @@ scripts/
   signature have been observed to coexist safely; ad-hoc Debug builds beside a signed one
   are the dangerous case. `build-dmg.sh` warns about it;
   if the helper will not start, check `/Library/Logs/DiagnosticReports` before anything else
-- Fans always reset to auto mode on app launch
+- Fans reset to auto on quit. The cooling mode persists: on launch Automatic and Smart reset
+  the fans to auto first (Smart's curve then takes over), while Manual skips that reset and
+  retakes the fans at the per-fan speeds saved in `AppSettings.manualFanTarget(for:)` once the
+  helper answers (also after wake and unlock). Manual with no saved speeds falls back to Automatic
+- **FanMonitor.fanSession** is bumped whenever the fans change hands (mode switch, sleep/lock
+  reset, helper loss). Every delayed send and XPC reply checks it, so nothing from an old Manual
+  session can force a fan after the user picked Automatic. Check it in any new fan callback
+- Smart steers only by sensor readings still coming in (a key that misses 3 reads in a row is
+  dropped) and hands the fans to macOS if CPU/GPU readings stop
+- The helper releases any fans a client still held when its XPC connection drops (app crash),
+  and on SIGTERM on every chip; a normal quit has already released them
 - Detail panels (CPU, Memory, Battery, Disk) open as floating NSPanels to the left of the main popover
 
 ## UI Design

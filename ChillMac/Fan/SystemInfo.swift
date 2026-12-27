@@ -37,6 +37,9 @@ final class SystemInfo: ObservableObject {
     private var diskCategoryRefreshInFlight = false
     private var lastDiskCategoryRefreshAt: Date?
     private let diskCategoryRefreshInterval: TimeInterval = 5 * 60
+    /// Opening the panel rescans only if the last result is older than this. Reopening it
+    /// seconds later used to start the whole folder walk again.
+    private let diskCategoryReopenInterval: TimeInterval = 60
 
     init() {
         // RAM — available immediately
@@ -135,10 +138,14 @@ final class SystemInfo: ObservableObject {
         }
     }
 
+    /// `force` is the panel being opened: then a result up to a minute old is still shown
+    /// as is, unless a folder was denied, since the user may just have granted access.
     private func shouldRefreshDiskCategories(force: Bool) -> Bool {
         guard isDetailVisible, !diskCategoryRefreshInFlight else { return false }
-        guard !force, let lastDiskCategoryRefreshAt else { return true }
-        return Date().timeIntervalSince(lastDiskCategoryRefreshAt) >= diskCategoryRefreshInterval
+        guard let lastDiskCategoryRefreshAt else { return true }
+        if force && !deniedFolders.isEmpty { return true }
+        let age = Date().timeIntervalSince(lastDiskCategoryRefreshAt)
+        return age >= (force ? diskCategoryReopenInterval : diskCategoryRefreshInterval)
     }
 
     private func fetchHardwareInfo() {
@@ -193,7 +200,8 @@ final class SystemInfo: ObservableObject {
                 guard let self else { return }
                 self.diskCategoryRefreshInFlight = false
                 self.lastDiskCategoryRefreshAt = Date()
-                guard self.isDetailVisible else { return }
+                // Kept even if the panel closed mid-scan: the next open within a minute
+                // shows this result instead of scanning again.
                 self.diskCategories = categories
                 self.deniedFolders = denied
             }
