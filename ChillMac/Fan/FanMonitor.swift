@@ -42,8 +42,26 @@ final class FanMonitor: ObservableObject {
     /// Shown in the Cooling card while a fan command has not taken. Cleared by the next
     /// command that does, and by switching mode.
     @Published var fanControlNotice: FanControlNotice?
-    /// Smart cooling holds off sending until then after a refused command.
-    private var fanControlBackoffUntil: Date?
+    /// Per fan: Smart cooling holds off sending to that fan until then after a refused
+    /// command. Per fan so one fan refusing does not freeze the others at their last speed.
+    private var fanControlBackoffUntil: [Int: Date] = [:]
+    /// Fans whose last Smart command was refused. The notice clears only once none are left,
+    /// so one fan succeeding cannot hide another one failing.
+    private var smartFailingFans: Set<Int> = []
+
+    /// Bumped every time the fans change hands (any mode switch, hand back to macOS, helper
+    /// loss). Replies and delayed sends from an earlier Manual session compare against it and
+    /// are dropped, so they cannot take a fan back after the user picked another mode.
+    /// Main thread only.
+    private var fanSession = 0
+
+    /// Not published, and updated by every poll whether or not the popover is open. For
+    /// readers that need current values while the UI-facing `fans`/`sensors` are left alone
+    /// to save SwiftUI work, i.e. diagnostics. Main thread only.
+    private(set) var latestFans: [FanInfo] = []
+    private(set) var latestSensors: [TemperatureSensor] = []
+    /// A poll has read the fans at least once, popover open or not.
+    private(set) var hasPolledFans = false
 
     /// Set by AppDelegate after helper is ready
     var helper: HelperConnection?
@@ -59,6 +77,14 @@ final class FanMonitor: ObservableObject {
     /// After initial discovery, only poll keys that have been found at least once
     private var activeSensorKeys: Set<String>?
     private var discoveryPollCount: Int = 0
+    /// Consecutive failed reads per sensor key. A reading stays in use for a couple of misses
+    /// so one dropped read does not make it flicker, then it is treated as gone rather than
+    /// left frozen at its last value. Owned by `smcQueue`.
+    private var sensorMisses: [String: Int] = [:]
+    private static let sensorMissLimit = 3
+    /// With the key set locked, the full list is still probed this often (in polls) so a
+    /// sensor that was not answering during discovery is picked up later.
+    private static let rediscoveryInterval = 30
     /// Track whether performance mode was active last poll so we can reset fans on toggle-off
     private var wasPerformanceModeActive = false
 
@@ -88,8 +114,11 @@ final class FanMonitor: ObservableObject {
     /// Which SMC sensor keys belong to each thermal zone
     private static let zoneSensorKeys: [ThermalZone: Set<String>] = [
         .cpu:     ["Tp09","Tp0T","Tp01","Tp05","Tp0D","Tp0H","Tp0L","Tp0P","Tp0X","Tp0b",
+                   "Tp00","Tp04","Tp08","Tp0C","Tp0G","Tp0K","Tp0O","Tp0R","Tp0U","Tp0a",
+                   "Tp0d","Tp0g","Tp0j","Tp0m","Tp0p","Tp0u","Tp0y",
                    "TCDX","TCMb","TCMz","TCHP","TC0P","TC0D"],
-        .gpu:     ["TPDX","TPMP","TPSP","TG0P","TG0D"],
+        .gpu:     ["TPDX","TPMP","TPSP","TG0P","TG0D",
+                   "Tg0U","Tg0X","Tg0d","Tg0g","Tg0j","Tg1Y","Tg1c"],
         .memory:  ["TRDX","TRD0","TMVR","Tm0P"],
         .ssd:     ["TH0x","TH0a","TH0b"],
         .dieVRM:  ["TDVx","TDTP","TDBP","TDCR"],
@@ -332,6 +361,7 @@ final class FanMonitor: ObservableObject {
         // override caches claiming we still own them. Neither is true any more.
         if couldControlFans && !state.canControlFans {
             NSLog("FanMonitor: helper became unavailable (\(state)) — dropping fan overrides")
+            beginNewFanSession()
             wasPerformanceModeActive = false
             manualOverrides.removeAll()
             targetOverrides.removeAll()
@@ -463,10 +493,50 @@ final class FanMonitor: ObservableObject {
         resumeManualControl()
     }
 
+    /// Ends the current fan session: replies and queued slider sends from it are dropped from
+    /// now on. Main thread only.
+    private func beginNewFanSession() {
+        fanSession += 1
+        pendingManualRPM.removeAll()
+    }
+
+    /// How many times a refused hand-back to macOS is retried, 2 s apart.
+    private static let releaseRetries = 3
+
+    /// Asks the helper to put one fan back on automatic. A refusal is retried, as long as
+    /// nothing has taken the fans since; if it still fails the user is told rather than left
+    /// believing macOS has the fans. Safe from any thread.
+    private func sendFanToAuto(_ fanIndex: Int, session: Int, attempt: Int = 1) {
+        guard let helper else { return }
+        helper.setFanMode(fanIndex: fanIndex, isAuto: true) { [weak self] success, error in
+            guard !success else { return }
+            DispatchQueue.main.async {
+                guard let self, session == self.fanSession else { return }
+                NSLog("FanMonitor: fan \(fanIndex) refused auto (attempt \(attempt)) — \(error ?? "unknown")")
+                guard attempt < Self.releaseRetries else {
+                    self.setFanControlNotice(.releaseFailed(error))
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                    guard let self, session == self.fanSession else { return }
+                    self.sendFanToAuto(fanIndex, session: session, attempt: attempt + 1)
+                }
+            }
+        }
+    }
+
     /// Reset all fans back to auto mode.
     /// Uses the SMC fan count so this works even if the `fans` array is empty or stale.
+    /// Main thread only.
     func resetAllFansToAuto() {
-        guard let helper = helper else { return }
+        guard helper != nil else { return }
+
+        // Synchronously, before anything else: a slider send or Manual takeover reply that
+        // lands after this point must not take a fan back.
+        beginNewFanSession()
+        let session = fanSession
+        manualOverrides.removeAll()
+        targetOverrides.removeAll()
 
         wasPerformanceModeActive = false
         smoothedZoneTemps.removeAll()
@@ -491,18 +561,14 @@ final class FanMonitor: ObservableObject {
                 fanCount = read
             }
             for i in 0..<max(fanCount, knownCount) {
-                helper.setFanMode(fanIndex: i, isAuto: true) { _, _ in }
+                self.sendFanToAuto(i, session: session)
             }
         }
 
-        DispatchQueue.main.async {
-            self.manualOverrides.removeAll()
-            self.targetOverrides.removeAll()
-            if self.performanceCurvePercent != 0 { self.performanceCurvePercent = 0 }
-            // The mode is left alone. Smart's curve picks the fans back up on resume, and
-            // Manual retakes them at the saved speeds (`resumeManualControl`). Switching to
-            // Automatic goes through `setCoolingMode`, which stores the mode itself.
-        }
+        if performanceCurvePercent != 0 { performanceCurvePercent = 0 }
+        // The mode is left alone. Smart's curve picks the fans back up on resume, and
+        // Manual retakes them at the saved speeds (`resumeManualControl`). Switching to
+        // Automatic goes through `setCoolingMode`, which stores the mode itself.
     }
 
     // MARK: - Cooling Mode
@@ -515,12 +581,17 @@ final class FanMonitor: ObservableObject {
     /// overrides Manual had just set up. Main thread only.
     func setCoolingMode(_ mode: CoolingMode) {
         let settings = AppSettings.shared
-        guard settings.coolingMode != mode || settings.performanceMode != (mode == .smart) else { return }
+        // Automatic picked again is not a no-op: it re-sends the hand-back, which is how the
+        // user retries after a fan would not go back to macOS.
+        guard settings.coolingMode != mode || settings.performanceMode != (mode == .smart)
+              || mode == .auto else { return }
 
         settings.coolingMode = mode
         settings.performanceMode = (mode == .smart)
         fanControlNotice = nil
-        fanControlBackoffUntil = nil
+        fanControlBackoffUntil.removeAll()
+        smartFailingFans.removeAll()
+        beginNewFanSession()
         updatePollInterval()
 
         switch mode {
@@ -560,16 +631,20 @@ final class FanMonitor: ObservableObject {
         let initialRPM = targetOverrides[fan.id] ?? (fan.currentRPM > fan.minRPM ? fan.currentRPM : fan.minRPM)
         manualOverrides[fan.id] = true
         targetOverrides[fan.id] = initialRPM
+        let session = fanSession
 
         helper.setFanMode(fanIndex: fan.id, isAuto: false) { [weak self] success, error in
             DispatchQueue.main.async {
-                guard let self else { return }
+                // A reply from before the user switched mode (or the screen locked) is stale:
+                // acting on it would send a speed, and a speed command forces the fan.
+                guard let self, session == self.fanSession else { return }
                 if error == kFanHandoverPendingMessage {
                     // macOS has not let go yet. Keep the fan shown as manual and ask again;
                     // the retry picks up any target the slider set in the meantime.
                     self.setFanControlNotice(.handingOver)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                        guard let self, AppSettings.shared.coolingMode == .manual,
+                        guard let self, session == self.fanSession,
+                              AppSettings.shared.coolingMode == .manual,
                               self.manualOverrides[fan.id] == true else { return }
                         self.takeManualControl(of: self.fans.first { $0.id == fan.id } ?? fan)
                     }
@@ -583,7 +658,9 @@ final class FanMonitor: ObservableObject {
                     return
                 }
                 self.setFanControlNotice(nil)
-                self.requestManualFanSpeed(fanIndex: fan.id, rpm: Int(initialRPM)) { [weak self] message in
+                // The slider may have moved during the handover; send what it shows now.
+                let rpm = self.targetOverrides[fan.id] ?? initialRPM
+                self.requestManualFanSpeed(fanIndex: fan.id, rpm: Int(rpm)) { [weak self] message in
                     self?.setFanControlNotice(.refused(message))
                 }
             }
@@ -792,9 +869,12 @@ final class FanMonitor: ObservableObject {
                     if let cached = self.cachedMinRPM[i] {
                         minRPM = cached
                     } else {
-                        var raw = self.clampRPM((try? smc.readFanMinSpeed(index: i)) ?? 0)
+                        let read = try? smc.readFanMinSpeed(index: i)
+                        var raw = self.clampRPM(read ?? 0)
                         if raw < 100 { raw = 1000 }
-                        self.cachedMinRPM[i] = raw
+                        // Cache only a real reading: a fallback cached after one failed
+                        // read would stick for the life of the app.
+                        if read != nil { self.cachedMinRPM[i] = raw }
                         minRPM = raw
                     }
 
@@ -802,9 +882,10 @@ final class FanMonitor: ObservableObject {
                     if let cached = self.cachedMaxRPM[i] {
                         maxRPM = cached
                     } else {
-                        var raw = self.clampRPM((try? smc.readFanMaxSpeed(index: i)) ?? 6500)
+                        let read = try? smc.readFanMaxSpeed(index: i)
+                        var raw = self.clampRPM(read ?? 6500)
                         if raw < 1000 || raw <= minRPM { raw = 15000 }
-                        self.cachedMaxRPM[i] = raw
+                        if read != nil { self.cachedMaxRPM[i] = raw }
                         maxRPM = raw
                     }
 
@@ -869,7 +950,9 @@ final class FanMonitor: ObservableObject {
             // Read temperature sensors — after 5 full discovery passes, only poll active keys
             self.discoveryPollCount += 1
             let keysToProbe: [(key: String, label: String)]
-            if let activeKeys = self.activeSensorKeys {
+            let rediscovering = self.activeSensorKeys != nil
+                && self.discoveryPollCount % Self.rediscoveryInterval == 0
+            if let activeKeys = self.activeSensorKeys, !rediscovering {
                 keysToProbe = SMCKey.temperatureKeys.filter { activeKeys.contains($0.key) }
             } else {
                 keysToProbe = SMCKey.temperatureKeys
@@ -878,6 +961,10 @@ final class FanMonitor: ObservableObject {
             for (key, label) in keysToProbe {
                 if let temp = try? smc.readTemperature(key: key), temp > 0, temp < 150 {
                     self.discoveredSensors[key] = TemperatureSensor(id: key, label: label, temperature: temp)
+                    self.sensorMisses[key] = 0
+                    if rediscovering { self.activeSensorKeys?.insert(key) }
+                } else if self.discoveredSensors[key] != nil {
+                    self.sensorMisses[key, default: 0] += 1
                 }
             }
 
@@ -886,8 +973,15 @@ final class FanMonitor: ObservableObject {
                 self.activeSensorKeys = Set(self.discoveredSensors.keys)
             }
 
+            // Readings that have stopped coming in are dropped rather than left frozen at
+            // their last value: Smart would otherwise keep steering by a temperature that
+            // is no longer true.
+            let freshSensors = self.discoveredSensors.filter {
+                (self.sensorMisses[$0.key] ?? 0) < Self.sensorMissLimit
+            }
+            let knownSensorKeys = Set(self.discoveredSensors.keys)
             let stableSensors = SMCKey.temperatureKeys.compactMap { key, _ in
-                self.discoveredSensors[key]
+                freshSensors[key]
             }
             let hottest = stableSensors.max { $0.temperature < $1.temperature }
             let peak = hottest?.temperature ?? 0
@@ -896,12 +990,12 @@ final class FanMonitor: ObservableObject {
             // Categorical peaks by thermal zone (used by DiagnosticLogger)
             func zonePeak(_ zone: ThermalZone) -> Double {
                 guard let keys = Self.zoneSensorKeys[zone] else { return 0 }
-                return keys.compactMap { self.discoveredSensors[$0]?.temperature }.max() ?? 0
+                return keys.compactMap { freshSensors[$0]?.temperature }.max() ?? 0
             }
             let cpuPeak = zonePeak(.cpu)
             let gpuPeak = zonePeak(.gpu)
             let ssdPeak = zonePeak(.ssd)
-            let sensorsByKey = self.discoveredSensors
+            let sensorsByKey = freshSensors
             let batterySaverShouldSuppress = performanceMode && helperReadySnapshot
                 ? self.checkBatterySaver(policy: batterySaverPolicy)
                 : false
@@ -918,6 +1012,11 @@ final class FanMonitor: ObservableObject {
 
                 // Only publish when popover is visible or performance mode needs fan data,
                 // to avoid unnecessary SwiftUI view diffs while the popover is hidden.
+                if let updatedFans {
+                    self.latestFans = updatedFans
+                    self.hasPolledFans = true
+                }
+                self.latestSensors = stableSensors
                 if let updatedFans, self.isPopoverVisible || performanceMode || self.manualRestorePending {
                     if self.fans != updatedFans {
                         self.fans = updatedFans
@@ -959,7 +1058,8 @@ final class FanMonitor: ObservableObject {
                     }
                 }
                 // Performance mode: zone-aware fan curve based on per-zone temperatures
-                self.applyPerformanceCurve(sensors: sensorsByKey, batterySaverShouldSuppress: batterySaverShouldSuppress)
+                self.applyPerformanceCurve(sensors: sensorsByKey, knownSensorKeys: knownSensorKeys,
+                                           batterySaverShouldSuppress: batterySaverShouldSuppress)
             }
         }
     }
@@ -1053,7 +1153,15 @@ final class FanMonitor: ObservableObject {
         }
     }
 
-    private func applyPerformanceCurve(sensors: [String: TemperatureSensor], batterySaverShouldSuppress: Bool) {
+    /// CPU and GPU keys: the readings Smart must have to steer. Without them it hands the
+    /// fans back to macOS rather than guess.
+    private static let essentialSensorKeys: Set<String> =
+        (zoneSensorKeys[.cpu] ?? []).union(zoneSensorKeys[.gpu] ?? [])
+
+    /// `sensors` holds only readings that are still coming in; `knownSensorKeys` every key
+    /// that has ever answered.
+    private func applyPerformanceCurve(sensors: [String: TemperatureSensor], knownSensorKeys: Set<String>,
+                                       batterySaverShouldSuppress: Bool) {
         // Skip fan commands while system is asleep or performance is suspended (screen lock/sleep)
         guard !systemAsleep, !performanceSuspended else { return }
 
@@ -1066,19 +1174,41 @@ final class FanMonitor: ObservableObject {
 
         // Battery saver: suppress performance mode when on battery below threshold
         let batterySaving = performanceEnabled && batterySaverShouldSuppress
-        let isActive = performanceEnabled && !batterySaving
         if batterySaverActive != batterySaving { batterySaverActive = batterySaving }
 
-        guard let helper = helper else { return }
+        // Temperatures gone: CPU/GPU readings stopped (or, on a Mac that never had them,
+        // every reading stopped). Steering by the last known value could hold the fans low
+        // while the chip heats up, so macOS gets them until readings return.
+        let hasEssential = !knownSensorKeys.isDisjoint(with: Self.essentialSensorKeys)
+        let sensorsLost = hasEssential
+            ? Set(sensors.keys).isDisjoint(with: Self.essentialSensorKeys)
+            : sensors.isEmpty
+        let sensorsUnavailable = performanceEnabled && !batterySaving && sensorsLost
+        if sensorsUnavailable {
+            setFanControlNotice(.sensorsUnavailable)
+        } else if fanControlNotice == .sensorsUnavailable {
+            setFanControlNotice(nil)
+        }
 
-        // If performance mode was just turned off (or suppressed by battery saver), hand fans
-        // back to macOS auto. This is the ONLY path that returns fans to auto — while perf
-        // mode is engaged, fans stay in manual mode (at the level's floor at minimum).
-        if wasPerformanceModeActive && !isActive {
+        let isActive = performanceEnabled && !batterySaving && !sensorsLost
+
+        guard helper != nil else { return }
+
+        // If performance mode was just turned off (or suppressed by battery saver, or lost its
+        // temperatures), hand fans back to macOS auto. This is the ONLY path that returns
+        // fans to auto — while perf mode is engaged, fans stay in manual mode (at the level's
+        // floor at minimum). Also covers arriving from Manual with the curve already
+        // suppressed: the curve never ran, but Manual's fans are still held.
+        let holdingFans = performanceEnabled && !manualOverrides.isEmpty
+        if !isActive && (wasPerformanceModeActive || holdingFans) {
             wasPerformanceModeActive = false
+            beginNewFanSession()
+            let session = fanSession
             for fan in fans {
-                helper.setFanMode(fanIndex: fan.id, isAuto: true) { _, _ in }
+                sendFanToAuto(fan.id, session: session)
             }
+            fanControlBackoffUntil.removeAll()
+            smartFailingFans.removeAll()
             manualOverrides.removeAll()
             targetOverrides.removeAll()
             if performanceCurvePercent != 0 { performanceCurvePercent = 0 }
@@ -1145,12 +1275,14 @@ final class FanMonitor: ObservableObject {
             performanceCurvePercent = curvePercent
         }
 
-        // After a refusal, give the fans a rest before asking again: each fresh attempt can
-        // hold the helper for its whole handover window.
-        if let backoff = fanControlBackoffUntil, backoff > Date() { return }
-
         // Send each fan to its target with per-level rate limiting
+        let now = Date()
+        let session = fanSession
         for fan in fans {
+            // After a refusal, give that fan a rest before asking again: each fresh attempt
+            // can hold the helper for its whole handover window.
+            if let backoff = fanControlBackoffUntil[fan.id], backoff > now { continue }
+
             let pct = fanPcts[fan.id] ?? floor
             let desiredRPM = fan.minRPM + pct * (fan.maxRPM - fan.minRPM)
 
@@ -1164,7 +1296,9 @@ final class FanMonitor: ObservableObject {
                 }
             }
 
-            let rounded = (rampedRPM / 100).rounded() * 100
+            // Clamped after rounding: rounding to the nearest 100 can step past the fan's
+            // limits (a 9,072 RPM maximum rounds to 9,100).
+            let rounded = min(max((rampedRPM / 100).rounded() * 100, fan.minRPM), fan.maxRPM)
 
             // Suppress XPC spam unless the target moved or we don't yet own the fan
             let currentTarget = targetOverrides[fan.id] ?? -1
@@ -1174,9 +1308,9 @@ final class FanMonitor: ObservableObject {
             lastSentRPM[fan.id] = rounded
             targetOverrides[fan.id] = rounded
             manualOverrides[fan.id] = true
-            helper.setFanSpeed(fanIndex: fan.id, rpm: Int(rounded)) { [weak self] success, error in
+            helper?.setFanSpeed(fanIndex: fan.id, rpm: Int(rounded)) { [weak self] success, error in
                 DispatchQueue.main.async {
-                    guard let self else { return }
+                    guard let self, session == self.fanSession else { return }
                     guard success else {
                         // Not ours after all, so the next poll tries again instead of
                         // assuming the fan is already at this target.
@@ -1184,12 +1318,17 @@ final class FanMonitor: ObservableObject {
                         if error == kFanHandoverPendingMessage {
                             self.setFanControlNotice(.handingOver)
                         } else {
-                            self.fanControlBackoffUntil = Date().addingTimeInterval(30)
+                            self.fanControlBackoffUntil[fan.id] = Date().addingTimeInterval(30)
+                            self.smartFailingFans.insert(fan.id)
                             self.setFanControlNotice(.refused(error))
                         }
                         return
                     }
-                    self.setFanControlNotice(nil)
+                    self.fanControlBackoffUntil[fan.id] = nil
+                    self.smartFailingFans.remove(fan.id)
+                    if self.smartFailingFans.isEmpty, self.fanControlNotice != .sensorsUnavailable {
+                        self.setFanControlNotice(nil)
+                    }
                 }
             }
         }
@@ -1214,6 +1353,9 @@ final class FanMonitor: ObservableObject {
     /// the fan responds at once; the rest collapse into one trailing send of the final value.
     /// Main thread only.
     func requestManualFanSpeed(fanIndex: Int, rpm: Int, onFailure: @escaping (String) -> Void) {
+        // Only Manual sends speeds through here, and only for a fan it holds. A late slider
+        // event after a mode switch would otherwise force the fan straight back.
+        guard AppSettings.shared.coolingMode == .manual, manualOverrides[fanIndex] == true else { return }
         pendingManualRPM[fanIndex] = rpm
         // Saved on request rather than on success: a send refused during the handover is
         // still the speed the user chose, and the retry delivers it.
@@ -1237,13 +1379,20 @@ final class FanMonitor: ObservableObject {
     }
 
     private func flushManualFanSpeed(fanIndex: Int, onFailure: @escaping (String) -> Void) {
-        guard let rpm = pendingManualRPM.removeValue(forKey: fanIndex), let helper else { return }
+        // `beginNewFanSession` empties the pending table, so a send queued before a mode
+        // switch or lock finds nothing here and is dropped.
+        guard let rpm = pendingManualRPM.removeValue(forKey: fanIndex), let helper,
+              AppSettings.shared.coolingMode == .manual, manualOverrides[fanIndex] == true else { return }
         lastManualSendAt[fanIndex] = Date()
-        helper.setFanSpeed(fanIndex: fanIndex, rpm: rpm) { success, error in
+        let session = fanSession
+        helper.setFanSpeed(fanIndex: fanIndex, rpm: rpm) { [weak self] success, error in
             // During the handover `takeManualControl` is already retrying, and it sends the
             // latest target once the fan is released.
             guard !success, error != kFanHandoverPendingMessage else { return }
-            DispatchQueue.main.async { onFailure(error ?? "Failed to set fan speed") }
+            DispatchQueue.main.async {
+                guard let self, session == self.fanSession else { return }
+                onFailure(error ?? "Failed to set fan speed")
+            }
         }
     }
 
@@ -1271,4 +1420,8 @@ enum FanControlNotice: Equatable {
     case handingOver
     /// The fans could not be taken over. Carries the helper's reason, when it gave one.
     case refused(String?)
+    /// A fan would not go back to automatic after several tries.
+    case releaseFailed(String?)
+    /// Smart lost its CPU/GPU temperatures and handed the fans to macOS until they return.
+    case sensorsUnavailable
 }

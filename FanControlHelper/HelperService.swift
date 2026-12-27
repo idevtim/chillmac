@@ -64,6 +64,7 @@ class HelperService: NSObject, HelperProtocol {
 
                 try smc.writeFanSpeed(index: fanIndex, rpm: Double(rpm))
             }
+            noteClientForced(fanIndex, true)
             reply(true, nil)
         } catch {
             HelperService.log("  FAILED: \(error)")
@@ -97,10 +98,45 @@ class HelperService: NSObject, HelperProtocol {
                     #endif
                 }
             }
+            noteClientForced(fanIndex, !isAuto)
             reply(true, nil)
         } catch {
             HelperService.log("  FAILED: \(error)")
             reply(false, error.localizedDescription)
+        }
+    }
+
+    // MARK: - Client lifetime
+
+    /// Fans this client (one XPC connection) has forced and not yet released. Locked rather
+    /// than queue-owned: replies and the invalidation handler can run on different threads.
+    private var clientForcedFans: Set<Int> = []
+    private let clientLock = NSLock()
+
+    private func noteClientForced(_ fanIndex: Int, _ forced: Bool) {
+        clientLock.lock()
+        if forced { clientForcedFans.insert(fanIndex) } else { clientForcedFans.remove(fanIndex) }
+        clientLock.unlock()
+    }
+
+    /// The client's connection is gone. If it still held fans, it did not get to hand them
+    /// back (the app crashed or was killed), and nothing else in the daemon would: a forced
+    /// fan stays forced, and test mode is only released after the last fan goes back to
+    /// automatic. So they go back to automatic here.
+    /// A normal quit releases every fan first, and the version probe never forces any, so
+    /// for those this does nothing.
+    func clientDisconnected() {
+        clientLock.lock()
+        let held = clientForcedFans
+        clientForcedFans.removeAll()
+        clientLock.unlock()
+        guard !held.isEmpty else { return }
+
+        HelperService.log("client disconnected holding fans \(held.sorted()); releasing them")
+        for fanIndex in held.sorted() {
+            setFanMode(fanIndex: fanIndex, isAuto: true) { success, error in
+                if !success { HelperService.log("  release of fan \(fanIndex) failed: \(error ?? "unknown")") }
+            }
         }
     }
 
@@ -230,14 +266,16 @@ class HelperService: NSObject, HelperProtocol {
             log("  no usable fan mode key on this Mac: \(lastError)")
             throw lastError
         }
+        if forced { forcedFans.insert(fanIndex) } else { forcedFans.remove(fanIndex) }
     }
     #endif
+
+    /// Fans this daemon has put in forced mode. Owned by `smcQueue`.
+    private static var forcedFans: Set<Int> = []
 
     #if arch(arm64)
     /// When test mode was last switched on. Owned by `smcQueue`.
     private static var testModeEnabledAt: Date?
-    /// Fans this daemon has put in forced mode. Owned by `smcQueue`.
-    private static var forcedFans: Set<Int> = []
     /// How long an accepted fan mode write gets to show up when read back. The SMC applies
     /// it asynchronously, and reading straight after the write can still return 0.
     private static let modeSettleTime: TimeInterval = 2
@@ -420,20 +458,30 @@ class HelperService: NSObject, HelperProtocol {
     /// Called from a signal handler, so it deliberately opens its own connection rather than
     /// going through `withSMC` — `smcQueue.sync` would deadlock if the signal landed while a
     /// command was in flight on that queue.
+    ///
+    /// Releases the fans whenever this daemon forced any, on every chip. It used to act only
+    /// when test mode was on, so on Macs that never need it (M1, M2, M5) a fan forced at
+    /// exit stayed at its fixed speed. Fans go back to automatic before test mode is cleared:
+    /// while it is still on, the mode writes are guaranteed to be accepted.
     static func cleanupOnExit() {
         #if arch(arm64)
-        if hasSetTestMode {
-            log("cleanup: resetting fans to auto")
-            if let smc = try? SMCConnection() {
-                try? smc.writeTestMode(enabled: false)
-                if let fanCount = try? smc.readFanCount() {
-                    for i in 0..<fanCount {
-                        try? smc.writeFanModeKey(index: i, forced: false)
-                    }
-                }
-                smc.close()
-            }
+        guard hasSetTestMode || !forcedFans.isEmpty else { return }
+        #else
+        guard !forcedFans.isEmpty else { return }
+        #endif
+        log("cleanup: resetting fans to auto")
+        guard let smc = try? SMCConnection() else { return }
+        defer { smc.close() }
+        let fanCount = (try? smc.readFanCount()) ?? 0
+        for i in 0..<fanCount {
+            #if arch(arm64)
+            try? smc.writeFanModeKey(index: i, forced: false)
+            #else
+            try? setIntelForcedMode(smc: smc, fanIndex: i, forced: false)
+            #endif
         }
+        #if arch(arm64)
+        if hasSetTestMode { try? smc.writeTestMode(enabled: false) }
         #endif
     }
 }

@@ -209,11 +209,13 @@ final class DiagnosticLogger {
 
     private func takeSample() {
         // Before the first poll there is nothing to record but placeholders (no fans, 0°C).
-        if let fanMonitor, !fanMonitor.hasCompletedFirstPoll { return }
+        if let fanMonitor, !fanMonitor.hasPolledFans { return }
 
-        // Snapshot fan-monitor values on main (cheap) — they're @Published so must be read here.
+        // Snapshot fan-monitor values on main (cheap). `latestFans`/`latestSensors`, not the
+        // published `fans`/`sensors`: those are only refreshed while the popover is open (or
+        // Smart is on), so with it closed they could be minutes old.
         // Unmeasured values become nil rather than inheriting the UI's 0/false placeholders.
-        let fans = fanMonitor?.fans.map {
+        let fans = fanMonitor?.latestFans.map {
             FanSample(
                 name: $0.name,
                 currentRPM: $0.currentRPMValid ? $0.currentRPM : nil,
@@ -229,7 +231,7 @@ final class DiagnosticLogger {
         let perfCurve = fanMonitor?.performanceCurvePercent ?? 0
         // macOS 27 dropped the registry's battery temperature, so fall back to the SMC's
         // battery sensors (TB0T and friends) that the fan monitor already reads.
-        let smcBatteryTemp = fanMonitor?.sensors
+        let smcBatteryTemp = fanMonitor?.latestSensors
             .filter { $0.id.hasPrefix("TB") }
             .map(\.temperature)
             .max()

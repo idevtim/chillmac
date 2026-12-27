@@ -7,7 +7,9 @@ let kHelperMachServiceName = "com.idevtim.ChillMac.Helper"
 // connections from any process on the machine — keeps running untouched.
 // 1.4.0 checks the SMC's result code on writes and retries forcing a fan while
 // thermalmonitord hands over, so manual control works on machines where it silently did not.
-let kHelperVersion = "1.4.1"
+// 1.5.0 hands the fans back to macOS when the app's connection drops while it holds them
+// (the app crashed or was killed), and on exit on every chip, not only when test mode was on.
+let kHelperVersion = "1.5.0"
 
 /// Error text the helper replies with while macOS is still handing the fans over after test
 /// mode was switched on. Not a failure: the app retries the command a moment later.

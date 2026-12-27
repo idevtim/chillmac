@@ -32,8 +32,14 @@ class HelperDelegate: NSObject, NSXPCListenerDelegate {
 
         NSLog("HelperDelegate: incoming XPC connection from pid %d", newConnection.processIdentifier)
 
+        let service = HelperService()
         newConnection.exportedInterface = NSXPCInterface(with: HelperProtocol.self)
-        newConnection.exportedObject = HelperService()
+        newConnection.exportedObject = service
+        // Fires once the client is gone or closed the connection. If it still held fans,
+        // they go back to macOS (see `clientDisconnected`).
+        newConnection.invalidationHandler = {
+            service.clientDisconnected()
+        }
         newConnection.resume()
 
         NSLog("HelperDelegate: accepted connection")
