@@ -3,6 +3,33 @@
     <channel>
         <title>ChillMac</title>
         <item>
+            <title>2.0.7</title>
+            <pubDate>Sun, 27 Dec 2026 11:05:04 -0500</pubDate>
+            <link>https://github.com/idevtim/chillmac</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>2.0.7</sparkle:version>
+            <sparkle:shortVersionString>2.0.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Manual fan speeds now survive a restart, and ChillMac is more careful about handing the fans back to macOS whenever it lets go of them.
+
+This update changes ChillMac's fan helper, so macOS will ask you to approve ChillMac again under Login Items & Extensions. Fan control waits until you do. Later releases go back to one click.
+
+## Fixed
+
+- **Manual mode reset to Automatic.** Restarting, reopening ChillMac, sleeping or locking the screen put the fans back on Automatic and forgot your speeds. ChillMac now remembers each fan's speed and returns to Manual on its own. If you were in Manual before updating, set your speeds once more.
+- **A fan could stay fixed after switching to Automatic.** Moving a slider just before switching, or locking the screen, could send one last speed that took the fan back from macOS while the app showed Automatic. Late commands from Manual are now dropped, a hand-back that fails is retried, and tapping Automatic again retries it too.
+- **Fans released if ChillMac quits unexpectedly.** If ChillMac crashed or was force quit while holding the fans, they stayed at a fixed speed. The helper now hands them back to macOS on its own, on every Mac.
+- **Smart cooling and missing temperatures.** If temperature readings stopped, Smart kept steering by the last value it had. It now hands the fans to macOS and says so until readings return, and keeps looking for sensors that were not answering at launch.
+- **Smart cooling with battery saver.** Switching from Manual to Smart on a low battery left the fans at their manual speed. They now go back to macOS.
+- **Smarter Smart cooling.** One fan refusing a command no longer holds back the others, and fans are never asked to go past their rated maximum.
+- **More accurate readings.** Added CPU and GPU sensors for M5 Macs, diagnostics record current fan speeds even with the popover closed, and reopening the Disk panel no longer starts a fresh scan every time.
+]]></description>
+            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.7/ChillMac-2.0.7.zip" length="2262204" type="application/octet-stream" sparkle:edSignature="nefewfFlGNHyD6nZXy4IfvZ/lDw3i7qx1J8nH5ZjN7MkNqwdzBkl/rVD0NJjDW42FP626HIQfzDFcfacJ3p4BQ=="/>
+        </item>
+        <item>
             <title>2.0.6</title>
             <pubDate>Thu, 19 Nov 2026 17:13:13 -0500</pubDate>
             <link>https://github.com/idevtim/chillmac</link>
@@ -39,28 +66,6 @@
 - **Diagnostics.** Exports now note whether an old helper is still installed.
 ]]></description>
             <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.5/ChillMac-2.0.5.zip" length="2242138" type="application/octet-stream" sparkle:edSignature="Q2nYNBe7myfbUTOtgYLTJPVVAtzcaRO4D5o3fHEGl2TLVVXIZQYRpFC8nhExn0NXIATBPFXLZGQRKnSm4Vw+CA=="/>
-        </item>
-        <item>
-            <title>2.0.4</title>
-            <pubDate>Thu, 19 Nov 2026 15:51:16 -0500</pubDate>
-            <link>https://github.com/idevtim/chillmac</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
-            <sparkle:version>2.0.4</sparkle:version>
-            <sparkle:shortVersionString>2.0.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[Setting up fan control now tells you what went wrong instead of quietly doing nothing.
-
-## Fixed
-
-- **Install button that did nothing.** When macOS refused to install the fan helper, ChillMac only wrote the reason to its log, so pressing Install in setup or in the menu looked like a dead button. The reason now appears next to the button. Monitoring was never affected; only fan control was unavailable.
-- **Running outside Applications.** When macOS runs ChillMac from the disk image or a temporary copy, the helper can't be installed reliably. ChillMac now spots this and asks you to move it to Applications first.
-
-## Improvements
-
-- **Diagnostics.** Exports now include the fan helper's status and the last install error, so setup problems can be diagnosed from the file alone.
-]]></description>
-            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.4/ChillMac-2.0.4.zip" length="2237120" type="application/octet-stream" sparkle:edSignature="BNUK4zL8jbz3FEumduN82srSK9inur+jA+lA3tNfo3ZqgJyalk61pEkwUnCwmoPeYxuk7E6i4csg51l0Ms+dCg=="/>
         </item>
     </channel>
 </rss>
