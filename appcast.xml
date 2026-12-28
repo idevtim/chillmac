@@ -3,6 +3,26 @@
     <channel>
         <title>ChillMac</title>
         <item>
+            <title>2.0.8</title>
+            <pubDate>Sun, 27 Dec 2026 20:34:57 -0500</pubDate>
+            <link>https://github.com/idevtim/chillmac</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>2.0.8</sparkle:version>
+            <sparkle:shortVersionString>2.0.8</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[More careful hand-offs between ChillMac and macOS, following testing of 2.0.7.
+
+## Fixed
+
+- **Smart cooling could be undone by a leftover request.** If a fan had trouble going back to macOS and temperatures recovered at the same moment, a delayed retry could switch the fan back to Automatic right after Smart had set its speed. Leftover requests are now dropped once Smart or Manual takes the fans again.
+- **A refused fan speed no longer leaves the fan stuck.** When a fan accepted Smart's control but refused the speed, it held its previous speed for 30 seconds before the next try. It now goes back to macOS in the meantime.
+- **The right warning stays on screen.** If a fan would not go back to macOS while temperatures were unavailable, the warning was replaced by a message saying macOS was running the fans. The warning now stays until the fan is released.
+- **Fan speed limits read correctly after a bad read.** If the first reading of a fan's top speed came back as zero, ChillMac assumed 15,000 RPM for the rest of the session. It now reads the limit again until it gets a real value.
+]]></description>
+            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.8/ChillMac-2.0.8.zip" length="2262213" type="application/octet-stream" sparkle:edSignature="TVldMG/95yTw3adM+F3zgs87fVmTsaKQGe5/kGR93gzOsLUPjDuWDtxCgmbVv7hARi6aRCf6TP89/DwcQIB5BA=="/>
+        </item>
+        <item>
             <title>2.0.7</title>
             <pubDate>Sun, 27 Dec 2026 11:05:04 -0500</pubDate>
             <link>https://github.com/idevtim/chillmac</link>
@@ -45,27 +65,6 @@ This update changes ChillMac's fan helper, so macOS will ask you to approve Chil
 - **"Operation not permitted" when reinstalling the helper.** Reinstall removed the old helper and installed the new one in the same instant, before macOS had finished the removal, so macOS refused it and pressing the button again was the only way through. ChillMac now waits for the removal to finish and retries for a few seconds if macOS is still busy. Fan control and monitoring were otherwise unaffected.
 ]]></description>
             <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.6/ChillMac-2.0.6.zip" length="2243251" type="application/octet-stream" sparkle:edSignature="rz+T/TUM6Sb/wUZXkwZ3TNL2RjQHaf/BISuDxazJ7cuy0sP0+PATNP6z1pYCkE1yOEI5T0B4IDoNMTB/XXZpAw=="/>
-        </item>
-        <item>
-            <title>2.0.5</title>
-            <pubDate>Thu, 19 Nov 2026 16:38:01 -0500</pubDate>
-            <link>https://github.com/idevtim/chillmac</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
-            <sparkle:version>2.0.5</sparkle:version>
-            <sparkle:shortVersionString>2.0.5</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[If fan control setup was failing with "Operation not permitted", ChillMac can now fix it for you with one password prompt.
-
-## Fixed
-
-- **Fan control setup blocked by an old helper.** ChillMac versions before 1.8.1 installed their fan helper differently, and updating never removed it. That leftover copy made macOS refuse to install the current one. ChillMac now spots it and offers a "Remove old helper" button that asks for your password once, removes it, and sets up fan control. Monitoring was never affected.
-
-## Improvements
-
-- **Diagnostics.** Exports now note whether an old helper is still installed.
-]]></description>
-            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.5/ChillMac-2.0.5.zip" length="2242138" type="application/octet-stream" sparkle:edSignature="Q2nYNBe7myfbUTOtgYLTJPVVAtzcaRO4D5o3fHEGl2TLVVXIZQYRpFC8nhExn0NXIATBPFXLZGQRKnSm4Vw+CA=="/>
         </item>
     </channel>
 </rss>
