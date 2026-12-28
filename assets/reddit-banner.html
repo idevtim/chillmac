@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>ChillMac Reddit banners</title>
+    <!-- Capture main at 2× on macOS. Desktop is 1072 × 128, #mobile is 1080 × 128. -->
+
+    <style>
+        * { box-sizing: border-box; margin: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+        main {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            display: flex;
+            align-items: center;
+            width: 1072px;
+            height: 128px;
+            padding: 0 56px 0 68px;
+            gap: 32px;
+            white-space: nowrap;
+            color: #fff;
+            background: radial-gradient(ellipse 34% 175% at 87% 105%, #155562, transparent 88%),
+                        radial-gradient(ellipse 28% 240% at 3% 0, #1a465b, transparent),
+                        linear-gradient(115deg, #12253c, #08101e);
+        }
+        .brand { display: flex; align-items: center; gap: 12px; font-size: 34px; font-weight: 700; letter-spacing: -.035em; }
+        .brand img { width: 52px; }
+        .message { border-left: 1px solid rgb(255 255 255 / 22%); padding-left: 32px; }
+        h1 { font-size: 43px; line-height: 1.1; letter-spacing: -.035em; word-spacing: 1px; }
+        h1 span { color: #54e7c6; }
+        p { display: flex; align-items: center; gap: 14px; margin-top: 9px; font-size: 16px; font-weight: 500; color: #c4d6df; }
+        p span { padding-left: 14px; border-left: 1px solid rgb(255 255 255 / 26%); }
+        .art { flex: none; margin-left: auto; }
+        main::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background: repeating-radial-gradient(ellipse 125px 90px at -12px 130px, transparent 0 9px, #5be3f044 10px, transparent 11px);
+            mask-image: linear-gradient(90deg, black, transparent 18%);
+        }
+        .brand img { width: 62px; filter: drop-shadow(0 6px 8px #030c1c77); }
+        .art { display: flex; align-items: center; gap: 16px; }
+        .gauge {
+            position: relative;
+            display: grid;
+            place-content: center;
+            text-align: center;
+            width: 79px;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: linear-gradient(150deg, #173b50, #081725);
+            border: 1px solid #acf5ff35;
+            box-shadow: 0 5px 0 #081a26, 0 14px 18px #0005;
+            font-weight: 650;
+            font-size: 18px;
+            letter-spacing: -.025em;
+        }
+        .gauge::before {
+            content: "";
+            position: absolute;
+            inset: 5px;
+            border-radius: 50%;
+            background: conic-gradient(from 225deg, var(--tint) var(--value), #ffffff24 0 75%, transparent 0);
+            mask: radial-gradient(closest-side, transparent 83%, black 86%);
+        }
+        .gauge small { color: #c4d6df; font-size: 10px; letter-spacing: .06em; }
+        .gauge:nth-child(2) { transform: translateY(-5px) scale(1.12); }
+        #mobile:target { width: 1080px; gap: 25px; }
+        #mobile:target .brand { font-size: 40px; }
+        #mobile:target .brand img { width: 62px; }
+        #mobile:target .message { padding-left: 25px; }
+        #mobile:target h1 { font-size: 49px; }
+        #mobile:target p { display: none; }
+        #mobile:target .gauge { width: 69px; }
+        #mobile:target .art { gap: 13px; }
+    </style>
+</head>
+<body>
+    <main id="mobile">
+        <div class="brand"><img src="../ChillMac/Resources/AppIcon.svg" alt="">ChillMac</div>
+        <div class="message">
+            <h1>Stay cool. <span>Stay fast.</span></h1>
+            <p>Fan control for Mac <span>Free and open source</span></p>
+        </div>
+        <div class="art" aria-label="Example readings">
+            <div class="gauge" style="--tint:#5be3f0; --value:26%">32%<small>CPU</small></div>
+            <div class="gauge" style="--tint:#54e7c6; --value:44%">2,160<small>RPM</small></div>
+            <div class="gauge" style="--tint:#ffbe75; --value:38%">49°C<small>TEMP</small></div>
+        </div>
+    </main>
+</body>
+</html>
