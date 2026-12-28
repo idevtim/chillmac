@@ -133,13 +133,17 @@ scripts/
   the fans to auto first (Smart's curve then takes over), while Manual skips that reset and
   retakes the fans at the per-fan speeds saved in `AppSettings.manualFanTarget(for:)` once the
   helper answers (also after wake and unlock). Manual with no saved speeds falls back to Automatic
-- **FanMonitor.fanSession** is bumped whenever the fans change hands (mode switch, sleep/lock
-  reset, helper loss). Every delayed send and XPC reply checks it, so nothing from an old Manual
-  session can force a fan after the user picked Automatic. Check it in any new fan callback
+- **FanMonitor.fanSession** is bumped whenever the fans change hands: mode switch, sleep/lock
+  reset, helper loss, and when Smart or a Manual restore takes the fans back. Every delayed send
+  and XPC reply checks it, so nothing from an old session can force a fan after the user picked
+  Automatic, or undo a takeover. Check it in any new fan callback
 - Smart steers only by sensor readings still coming in (a key that misses 3 reads in a row is
   dropped) and hands the fans to macOS if CPU/GPU readings stop
 - The helper releases any fans a client still held when its XPC connection drops (app crash),
-  and on SIGTERM on every chip; a normal quit has already released them
+  and on SIGTERM on every chip; a normal quit has already released them.
+  Known gap, deferred to the next helper version bump: `setFanSpeed` records a fan as held only
+  after the RPM write succeeds, so a fan forced and then refused its RPM is not released on
+  disconnect. The app hands such a fan back itself when Smart's command is refused
 - Detail panels (CPU, Memory, Battery, Disk) open as floating NSPanels to the left of the main popover
 
 ## UI Design

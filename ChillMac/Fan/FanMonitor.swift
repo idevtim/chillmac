@@ -702,6 +702,9 @@ final class FanMonitor: ObservableObject {
         }
 
         NSLog("FanMonitor: restoring manual fan speeds")
+        // Taking the fans starts a new session, so an Auto retry still pending from the sleep
+        // or lock reset cannot land after the restore and undo it.
+        beginNewFanSession()
         for fan in pending {
             if let saved = AppSettings.shared.manualFanTarget(for: fan.id), fan.maxRPM > fan.minRPM {
                 targetOverrides[fan.id] = min(max(saved, fan.minRPM), fan.maxRPM)
@@ -871,10 +874,12 @@ final class FanMonitor: ObservableObject {
                     } else {
                         let read = try? smc.readFanMinSpeed(index: i)
                         var raw = self.clampRPM(read ?? 0)
-                        if raw < 100 { raw = 1000 }
-                        // Cache only a real reading: a fallback cached after one failed
-                        // read would stick for the life of the app.
-                        if read != nil { self.cachedMinRPM[i] = raw }
+                        // Cache only a plausible reading. A fallback cached after one failed
+                        // or zero read would stick for the life of the app; uncached, the
+                        // next poll reads the limit again.
+                        let plausible = read != nil && raw >= 100
+                        if !plausible { raw = 1000 }
+                        if plausible { self.cachedMinRPM[i] = raw }
                         minRPM = raw
                     }
 
@@ -883,9 +888,10 @@ final class FanMonitor: ObservableObject {
                         maxRPM = cached
                     } else {
                         let read = try? smc.readFanMaxSpeed(index: i)
-                        var raw = self.clampRPM(read ?? 6500)
-                        if raw < 1000 || raw <= minRPM { raw = 15000 }
-                        if read != nil { self.cachedMaxRPM[i] = raw }
+                        var raw = self.clampRPM(read ?? 0)
+                        let plausible = read != nil && raw >= 1000 && raw > minRPM
+                        if !plausible { raw = 15000 }
+                        if plausible { self.cachedMaxRPM[i] = raw }
                         maxRPM = raw
                     }
 
@@ -1185,7 +1191,11 @@ final class FanMonitor: ObservableObject {
             : sensors.isEmpty
         let sensorsUnavailable = performanceEnabled && !batterySaving && sensorsLost
         if sensorsUnavailable {
-            setFanControlNotice(.sensorsUnavailable)
+            // A fan that would not go back is the more important thing to show: saying macOS
+            // runs the fans would be wrong while one is still held.
+            if fanControlNotice?.isReleaseFailure != true {
+                setFanControlNotice(.sensorsUnavailable)
+            }
         } else if fanControlNotice == .sensorsUnavailable {
             setFanControlNotice(nil)
         }
@@ -1220,6 +1230,12 @@ final class FanMonitor: ObservableObject {
         }
 
         guard isActive else { return }
+        if !wasPerformanceModeActive {
+            // Smart is taking the fans (first poll in Smart, after a resume, or once
+            // temperatures return). A new session, so an Auto retry still pending from the
+            // last hand-back cannot land after Smart's first command and undo it.
+            beginNewFanSession()
+        }
         wasPerformanceModeActive = true
 
         let floor = minFanSpeedFloor()
@@ -1321,6 +1337,10 @@ final class FanMonitor: ObservableObject {
                             self.fanControlBackoffUntil[fan.id] = Date().addingTimeInterval(30)
                             self.smartFailingFans.insert(fan.id)
                             self.setFanControlNotice(.refused(error))
+                            // The helper may have forced the fan before the speed write was
+                            // refused. Left like that it would hold its old speed through
+                            // the 30 s wait, so macOS gets it back until the retry.
+                            self.sendFanToAuto(fan.id, session: session)
                         }
                         return
                     }
@@ -1424,4 +1444,9 @@ enum FanControlNotice: Equatable {
     case releaseFailed(String?)
     /// Smart lost its CPU/GPU temperatures and handed the fans to macOS until they return.
     case sensorsUnavailable
+
+    var isReleaseFailure: Bool {
+        if case .releaseFailed = self { return true }
+        return false
+    }
 }
