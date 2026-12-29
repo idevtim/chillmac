@@ -3,6 +3,23 @@
     <channel>
         <title>ChillMac</title>
         <item>
+            <title>2.0.9</title>
+            <pubDate>Tue, 29 Dec 2026 15:40:09 -0500</pubDate>
+            <link>https://github.com/idevtim/chillmac</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>2.0.9</sparkle:version>
+            <sparkle:shortVersionString>2.0.9</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[A fix for a false warning about stuck fans.
+
+## Fixed
+
+- **"A fan would not go back to macOS" when it already had.** On M3 and M4 Macs, macOS holds idle fans itself, and handing such a fan back after sleep, unlocking, or choosing Automatic was refused even though macOS was already running it. Since 2.0.7, ChillMac reported that as a stuck fan. Your fans were never stuck: they stayed under macOS control the whole time. ChillMac now checks the fan before warning, and only warns if a fan really is still held at a fixed speed.
+]]></description>
+            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.9/ChillMac-2.0.9.zip" length="2264070" type="application/octet-stream" sparkle:edSignature="dgY0rTb5ZwLKYYh24H82WaOWCWb7wxt5ZxHwwGLI3WYf3eWawqGktt78ZY43vLVbPh69Q2ypleLY7hdSJao5Bg=="/>
+        </item>
+        <item>
             <title>2.0.8</title>
             <pubDate>Sun, 27 Dec 2026 20:34:57 -0500</pubDate>
             <link>https://github.com/idevtim/chillmac</link>
@@ -48,23 +65,6 @@ This update changes ChillMac's fan helper, so macOS will ask you to approve Chil
 - **More accurate readings.** Added CPU and GPU sensors for M5 Macs, diagnostics record current fan speeds even with the popover closed, and reopening the Disk panel no longer starts a fresh scan every time.
 ]]></description>
             <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.7/ChillMac-2.0.7.zip" length="2262204" type="application/octet-stream" sparkle:edSignature="nefewfFlGNHyD6nZXy4IfvZ/lDw3i7qx1J8nH5ZjN7MkNqwdzBkl/rVD0NJjDW42FP626HIQfzDFcfacJ3p4BQ=="/>
-        </item>
-        <item>
-            <title>2.0.6</title>
-            <pubDate>Thu, 19 Nov 2026 17:13:13 -0500</pubDate>
-            <link>https://github.com/idevtim/chillmac</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/idevtim/chillmac/releases</sparkle:fullReleaseNotesLink>
-            <sparkle:version>2.0.6</sparkle:version>
-            <sparkle:shortVersionString>2.0.6</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[Reinstalling the fan helper now works on the first try.
-
-## Fixed
-
-- **"Operation not permitted" when reinstalling the helper.** Reinstall removed the old helper and installed the new one in the same instant, before macOS had finished the removal, so macOS refused it and pressing the button again was the only way through. ChillMac now waits for the removal to finish and retries for a few seconds if macOS is still busy. Fan control and monitoring were otherwise unaffected.
-]]></description>
-            <enclosure url="https://github.com/idevtim/chillmac/releases/download/v2.0.6/ChillMac-2.0.6.zip" length="2243251" type="application/octet-stream" sparkle:edSignature="rz+T/TUM6Sb/wUZXkwZ3TNL2RjQHaf/BISuDxazJ7cuy0sP0+PATNP6z1pYCkE1yOEI5T0B4IDoNMTB/XXZpAw=="/>
         </item>
     </channel>
 </rss>
