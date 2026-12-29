@@ -119,7 +119,10 @@ scripts/
   on refusal, reports `kFanHandoverPendingMessage` during the handover so the app retries, and
   keeps `Ftst` on for 60 s after the last fan goes auto so a quick relaunch skips the wait.
   M5 has no `Ftst` and spells the mode key `F{i}md`; `SMCConnection.fanModeKey` resolves it.
-  Always check the SMC's `result` byte on writes: a refused write still returns kIOReturnSuccess
+  Always check the SMC's `result` byte on writes: a refused write still returns kIOReturnSuccess.
+  The reverse also bites: with `Ftst` off, writing auto to a fan thermalmonitord holds (mode 3)
+  is refused with 130, though macOS already has it. So the app reads the mode back and only
+  treats a refused release as a failure if the fan still reads forced (mode 1)
 - `#if DEBUG` allows unsigned helper connections during development
 - **Only one copy of ChillMac.app may exist on disk while testing fan control.** macOS
   launch constraints SIGKILL the bundled daemon when duplicate bundle IDs with mismatched

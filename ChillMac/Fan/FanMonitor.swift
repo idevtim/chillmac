@@ -506,21 +506,43 @@ final class FanMonitor: ObservableObject {
     /// Asks the helper to put one fan back on automatic. A refusal is retried, as long as
     /// nothing has taken the fans since; if it still fails the user is told rather than left
     /// believing macOS has the fans. Safe from any thread.
+    ///
+    /// On Apple Silicon a refusal only counts if the fan is still forced. On M3/M4
+    /// thermalmonitord holds idle fans in mode 3, and once `Ftst` is off the SMC refuses a
+    /// write of auto to such a fan (result 130), though macOS already has it. So the mode is
+    /// read back before retrying or warning. Intel tracks forcing in `FS!`, not the mode key,
+    /// so there every refusal counts.
     private func sendFanToAuto(_ fanIndex: Int, session: Int, attempt: Int = 1) {
         guard let helper else { return }
         helper.setFanMode(fanIndex: fanIndex, isAuto: true) { [weak self] success, error in
-            guard !success else { return }
-            DispatchQueue.main.async {
-                guard let self, session == self.fanSession else { return }
-                NSLog("FanMonitor: fan \(fanIndex) refused auto (attempt \(attempt)) — \(error ?? "unknown")")
-                guard attempt < Self.releaseRetries else {
-                    self.setFanControlNotice(.releaseFailed(error))
+            guard !success, let self else { return }
+            #if arch(arm64)
+            self.smcQueue.async { [weak self] in
+                guard let self else { return }
+                if let mode = try? self.smc?.readFanModeByte(index: fanIndex), mode != 1 {
+                    NSLog("FanMonitor: fan \(fanIndex) refused auto but reads mode \(mode), so macOS already has it")
                     return
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                    guard let self, session == self.fanSession else { return }
-                    self.sendFanToAuto(fanIndex, session: session, attempt: attempt + 1)
-                }
+                self.handleRefusedRelease(fanIndex, session: session, attempt: attempt, error: error)
+            }
+            #else
+            self.handleRefusedRelease(fanIndex, session: session, attempt: attempt, error: error)
+            #endif
+        }
+    }
+
+    /// A fan really would not go back to automatic: retry while the session lasts, then warn.
+    private func handleRefusedRelease(_ fanIndex: Int, session: Int, attempt: Int, error: String?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, session == self.fanSession else { return }
+            NSLog("FanMonitor: fan \(fanIndex) refused auto (attempt \(attempt)) — \(error ?? "unknown")")
+            guard attempt < Self.releaseRetries else {
+                self.setFanControlNotice(.releaseFailed(error))
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self, session == self.fanSession else { return }
+                self.sendFanToAuto(fanIndex, session: session, attempt: attempt + 1)
             }
         }
     }
